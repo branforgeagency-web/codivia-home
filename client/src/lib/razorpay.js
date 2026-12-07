@@ -1,72 +1,76 @@
-import { createBackendOrder, verifyBackendPayment, getStoredUser } from './api.js'
+import { paymentService } from '../api/services/paymentService.js'
+import { RAZORPAY_KEY_ID } from '../config/env.js'
 
 const RAZORPAY_CHECKOUT_SRC = 'https://checkout.razorpay.com/v1/checkout.js'
 
-function loadRazorpayScript() {
-  return new Promise((resolve, reject) => {
-    if (document.querySelector(`script[src="${RAZORPAY_CHECKOUT_SRC}"]`)) {
-      resolve(true)
-      return
-    }
-    const script = document.createElement('script')
-    script.src = RAZORPAY_CHECKOUT_SRC
-    script.onload = () => resolve(true)
-    script.onerror = () => reject(new Error('Failed to load Razorpay checkout script'))
-    document.body.appendChild(script)
-  })
+let scriptPromise = null
+
+const loadRazorpayScript = () => {
+  if (window.Razorpay) return Promise.resolve()
+  if (!scriptPromise) {
+    scriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = RAZORPAY_CHECKOUT_SRC
+      script.async = true
+      script.onload = () => resolve()
+      script.onerror = () => {
+        scriptPromise = null
+        reject(new Error('Failed to load the payment gateway. Please try again.'))
+      }
+      document.body.appendChild(script)
+    })
+  }
+  return scriptPromise
 }
 
-/**
- * Kicks off the full pay flow for the currently authenticated user using MERN backend.
- */
-export async function startEnrolmentPayment({ user: currentUser, onSuccess, onError, onDismiss } = {}) {
-  const user = currentUser || getStoredUser()
-  if (!user) {
-    onError?.(new Error('User must be signed in before payment can start.'))
-    return
-  }
+export const PAYMENT_OUTCOME = Object.freeze({
+  SUCCESS: 'success',
+  DISMISSED: 'dismissed',
+})
+
+export async function startEnrolmentPayment({ user }) {
+  if (!user) throw new Error('Please sign in before starting payment.')
 
   await loadRazorpayScript()
+  const order = await paymentService.createOrder()
 
-  try {
-    // 1. Create order on MERN backend
-    const orderData = await createBackendOrder()
+  return new Promise((resolve, reject) => {
+    let settled = false
+    const settle = (fn, value) => {
+      if (settled) return
+      settled = true
+      fn(value)
+    }
 
-    const options = {
-      key: orderData.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_placeholder',
-      amount: orderData.amount,
-      currency: orderData.currency || 'INR',
+    const checkout = new window.Razorpay({
+      key: order.keyId || RAZORPAY_KEY_ID,
+      amount: order.amount,
+      currency: order.currency || 'INR',
       name: 'CODIVIA',
       description: 'Full clinical coding enrolment — all 22 hospital departments',
-      order_id: orderData.orderId,
+      order_id: order.orderId,
       prefill: {
-        name: user.fullName || user.displayName || '',
+        name: user.name || '',
         email: user.email || '',
       },
       theme: { color: '#F26722' },
-      handler: async function (response) {
+      handler: async (response) => {
         try {
-          // 2. Cryptographic signature verification on backend
-          const verifyRes = await verifyBackendPayment({
+          const result = await paymentService.verifySignature({
             orderId: response.razorpay_order_id,
             paymentId: response.razorpay_payment_id,
             signature: response.razorpay_signature,
           })
-          onSuccess?.(verifyRes)
-        } catch (vErr) {
-          onError?.(vErr)
+          settle(resolve, { outcome: PAYMENT_OUTCOME.SUCCESS, result })
+        } catch (error) {
+          settle(reject, error)
         }
       },
       modal: {
-        ondismiss: () => onDismiss?.(),
+        ondismiss: () => settle(resolve, { outcome: PAYMENT_OUTCOME.DISMISSED }),
       },
-    }
+    })
 
-    const rzp = new window.Razorpay(options)
-    rzp.on('payment.failed', (resp) => onError?.(resp.error))
-    rzp.open()
-  } catch (err) {
-    console.error('Payment initiation note:', err)
-    onError?.(err)
-  }
+    checkout.open()
+  })
 }

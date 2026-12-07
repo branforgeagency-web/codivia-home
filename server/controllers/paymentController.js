@@ -1,206 +1,124 @@
 ﻿const crypto = require('crypto');
 const Razorpay = require('razorpay');
-const User = require('../models/User');
+const env = require('../config/env');
 const Payment = require('../models/Payment');
+const ApiError = require('../utils/ApiError');
+const asyncHandler = require('../utils/asyncHandler');
+const HTTP_STATUS = require('../constants/httpStatus');
+const { PAID_STATUS, hasPaidEnrolment, buildUserProfile } = require('../services/enrolmentService');
 
-// Fixed server-side pricing to prevent client tampering
-const ENROLMENT_PRICE_INR = 8999; // ₹8,999.00
-const ENROLMENT_PRICE_PAISE = 899900; // in paise
+const ENROLMENT_PRICE_INR = 8999;
+const ENROLMENT_PURPOSE = 'codivia_enrolment_all_22_depts';
 
-/**
- * Helper to get configured Razorpay client instance
- */
-const getRazorpayInstance = () => {
-  const keyId = process.env.RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+const getRazorpayClient = () => {
+  if (!env.razorpay.keyId || !env.razorpay.keySecret) {
+    throw new ApiError(HTTP_STATUS.INTERNAL_SERVER_ERROR, 'Payment gateway is not configured.', 'PAYMENT_NOT_CONFIGURED');
+  }
+  return new Razorpay({ key_id: env.razorpay.keyId, key_secret: env.razorpay.keySecret });
+};
 
-  if (!keyId || !keySecret) {
-    throw new Error('Razorpay API keys are not configured in environment variables.');
+const signHmac = (secret, payload) => crypto.createHmac('sha256', secret).update(payload).digest('hex');
+
+const safeEqual = (a, b) => {
+  const left = Buffer.from(String(a));
+  const right = Buffer.from(String(b));
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+};
+
+const createOrder = asyncHandler(async (req, res) => {
+  const { user } = req;
+
+  if (await hasPaidEnrolment(user._id)) {
+    throw ApiError.badRequest('Account is already enrolled in Codivia Pro.', 'ALREADY_ENROLLED');
   }
 
-  return new Razorpay({
-    key_id: keyId,
-    key_secret: keySecret,
+  const receipt = `codivia_${user._id}_${Date.now()}`;
+  const order = await getRazorpayClient().orders.create({
+    amount: ENROLMENT_PRICE_INR * 100,
+    currency: 'INR',
+    receipt,
+    notes: {
+      userId: user._id.toString(),
+      userEmail: user.email,
+      userName: user.name,
+      purpose: ENROLMENT_PURPOSE,
+    },
   });
-};
 
-/**
- * @desc    Create a new Razorpay order
- * @route   POST /api/payment/create-order
- * @access  Private (Authenticated student)
- */
-const createOrder = async (req, res, next) => {
-  try {
-    const user = await User.findById(req.user.id);
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'User not found.' });
-    }
+  await Payment.create({
+    user: user._id,
+    orderId: order.id,
+    amount: ENROLMENT_PRICE_INR,
+    currency: 'INR',
+    status: 'created',
+    purpose: ENROLMENT_PURPOSE,
+    receipt,
+    notes: { userEmail: user.email },
+  });
 
-    if (user.paid) {
-      return res.status(400).json({ success: false, message: 'Account is already enrolled in Codivia Pro.' });
-    }
+  res.status(HTTP_STATUS.OK).json({
+    success: true,
+    orderId: order.id,
+    amount: order.amount,
+    currency: order.currency,
+    keyId: env.razorpay.keyId,
+  });
+});
 
-    const receipt = `codivia_${user._id}_${Date.now()}`;
-    const razorpay = getRazorpayInstance();
+const verifyPayment = asyncHandler(async (req, res) => {
+  const { orderId, paymentId, signature } = req.body || {};
 
-    const order = await razorpay.orders.create({
-      amount: ENROLMENT_PRICE_PAISE,
-      currency: 'INR',
-      receipt,
-      notes: {
-        userId: user._id.toString(),
-        userEmail: user.email,
-        userName: user.fullName,
-        purpose: 'codivia_enrolment_all_22_depts',
-      },
-    });
-
-    // Save pending payment record in DB
-    await Payment.create({
-      user: user._id,
-      orderId: order.id,
-      amount: ENROLMENT_PRICE_INR,
-      currency: 'INR',
-      status: 'created',
-      purpose: 'codivia_enrolment_all_22_depts',
-      receipt,
-      notes: {
-        userEmail: user.email,
-      },
-    });
-
-    res.status(200).json({
-      success: true,
-      orderId: order.id,
-      amount: order.amount,
-      currency: order.currency,
-      keyId: process.env.RAZORPAY_KEY_ID,
-    });
-  } catch (error) {
-    next(error);
+  if (!orderId || !paymentId || !signature) {
+    throw ApiError.badRequest('Please provide orderId, paymentId, and signature.');
   }
-};
 
-/**
- * @desc    Verify Razorpay payment signature
- * @route   POST /api/payment/verify-signature
- * @access  Private (Authenticated student)
- */
-const verifyPayment = async (req, res, next) => {
+  const payment = await Payment.findOne({ orderId, user: req.user._id });
+  if (!payment) {
+    throw ApiError.notFound('Order not found for this account.', 'ORDER_NOT_FOUND');
+  }
+
+  const expected = signHmac(env.razorpay.keySecret || '', `${orderId}|${paymentId}`);
+  if (!safeEqual(expected, signature)) {
+    await Payment.updateOne({ _id: payment._id }, { status: 'failed', paymentId, signature });
+    throw ApiError.badRequest('Payment verification failed: invalid signature.', 'INVALID_SIGNATURE');
+  }
+
+  await Payment.updateOne({ _id: payment._id }, { status: PAID_STATUS, paymentId, signature });
+
+  res.status(HTTP_STATUS.OK).json({
+    success: true,
+    message: 'Payment verified successfully. Welcome to Codivia Pro!',
+    paid: true,
+    user: await buildUserProfile(req.user),
+  });
+});
+
+const handleWebhook = async (req, res) => {
   try {
-    const { orderId, paymentId, signature } = req.body;
-
-    if (!orderId || !paymentId || !signature) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide orderId, paymentId, and signature.',
-      });
+    const signature = req.get('x-razorpay-signature');
+    if (!env.razorpay.webhookSecret || !signature) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ message: 'Webhook secret or signature missing.' });
     }
 
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
-    const body = `${orderId}|${paymentId}`;
-    const expectedSignature = crypto
-      .createHmac('sha256', keySecret)
-      .update(body.toString())
-      .digest('hex');
+    const expected = signHmac(env.razorpay.webhookSecret, JSON.stringify(req.body));
+    if (!safeEqual(expected, signature)) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ message: 'Invalid webhook signature.' });
+    }
 
-    const isAuthentic = expectedSignature === signature;
+    const { event, payload } = req.body;
+    const paymentEntity = payload?.payment?.entity;
 
-    if (!isAuthentic) {
-      // Mark payment failed in DB
-      await Payment.findOneAndUpdate(
-        { orderId },
-        { status: 'failed', paymentId, signature }
+    if ((event === 'payment.captured' || event === 'order.paid') && paymentEntity?.order_id) {
+      await Payment.updateOne(
+        { orderId: paymentEntity.order_id },
+        { status: PAID_STATUS, paymentId: paymentEntity.id }
       );
-
-      return res.status(400).json({
-        success: false,
-        message: 'Payment verification failed: invalid HMAC signature.',
-      });
     }
 
-    // Payment signature is valid! Update payment in DB
-    await Payment.findOneAndUpdate(
-      { orderId },
-      {
-        status: 'captured',
-        paymentId,
-        signature,
-      }
-    );
-
-    // Upgrade user to paid = true
-    const user = await User.findByIdAndUpdate(
-      req.user.id,
-      {
-        paid: true,
-        enrolledAt: new Date(),
-      },
-      { new: true }
-    );
-
-    res.status(200).json({
-      success: true,
-      message: 'Payment verified successfully. Welcome to Codivia Pro!',
-      paid: true,
-      user: {
-        id: user._id,
-        fullName: user.fullName,
-        email: user.email,
-        paid: user.paid,
-      },
-    });
+    return res.status(HTTP_STATUS.OK).json({ status: 'ok' });
   } catch (error) {
-    next(error);
-  }
-};
-
-/**
- * @desc    Razorpay Webhook endpoint (Server-to-Server asynchronous source of truth)
- * @route   POST /api/payment/webhook
- * @access  Public (Verified via X-Razorpay-Signature header)
- */
-const handleWebhook = async (req, res, next) => {
-  try {
-    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
-    const signature = req.headers['x-razorpay-signature'];
-
-    if (!webhookSecret || !signature) {
-      return res.status(400).json({ message: 'Webhook secret or signature missing.' });
-    }
-
-    const expectedSignature = crypto
-      .createHmac('sha256', webhookSecret)
-      .update(JSON.stringify(req.body))
-      .digest('hex');
-
-    if (expectedSignature !== signature) {
-      return res.status(400).json({ message: 'Invalid webhook signature.' });
-    }
-
-    const event = req.body.event;
-
-    if (event === 'payment.captured' || event === 'order.paid') {
-      const paymentEntity = req.body.payload.payment.entity;
-      const orderId = paymentEntity.order_id;
-      const userId = paymentEntity.notes?.userId;
-
-      if (orderId) {
-        await Payment.findOneAndUpdate(
-          { orderId },
-          { status: 'captured', paymentId: paymentEntity.id }
-        );
-      }
-
-      if (userId) {
-        await User.findByIdAndUpdate(userId, { paid: true, enrolledAt: new Date() });
-      }
-    }
-
-    res.status(200).json({ status: 'ok' });
-  } catch (error) {
-    console.error('[Webhook Error]:', error);
-    res.status(500).json({ message: 'Webhook processing failed.' });
+    console.error('[Webhook Error]', error);
+    return res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ message: 'Webhook processing failed.' });
   }
 };
 

@@ -5,7 +5,7 @@ import CodiviaLogo from '../ui/CodiviaLogo.jsx'
 /**
  * Navbar — Floating Black Glass Global Navigation Header
  */
-export default function Navbar({ user, onStartFree, onSignIn, onSignOut }) {
+export default function Navbar({ user, isAuthLoading = false, isSigningOut = false, onStartFree, onSignIn, onSignOut }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [hoveredNav, setHoveredNav] = useState(null)
 
@@ -70,17 +70,20 @@ export default function Navbar({ user, onStartFree, onSignIn, onSignOut }) {
             <div className="flex items-center gap-2">
               <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-[11px] font-mono font-bold text-emerald-300 shadow-xs">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span>{user.isDemo ? '⚡ Demo Coder' : (user.displayName || user.email?.split('@')[0])}</span>
+                <span>{user.name || user.email?.split('@')[0]}</span>
               </span>
               <button
                 type="button"
                 onClick={onSignOut}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold text-bone/80 hover:bg-white/20 hover:text-white transition cursor-pointer"
+                disabled={isSigningOut}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold text-bone/80 hover:bg-white/20 hover:text-white transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 title="Sign Out"
               >
-                Sign out
+                {isSigningOut ? 'Signing out…' : 'Sign out'}
               </button>
             </div>
+          ) : isAuthLoading ? (
+            <span className="h-7 w-24 rounded-full bg-white/10 animate-pulse" aria-label="Checking session" />
           ) : (
             <>
               <button
@@ -158,7 +161,7 @@ export default function Navbar({ user, onStartFree, onSignIn, onSignOut }) {
                     }}
                     className="w-full text-center py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition"
                   >
-                    Sign out ({user.isDemo ? 'Demo Coder' : user.displayName || 'Coder'})
+                    Sign out ({user.name || 'Coder'})
                   </button>
                 ) : (
                   <button

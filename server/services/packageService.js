@@ -1,0 +1,103 @@
+const Package = require('../models/Package');
+const Department = require('../models/Department');
+const ApiError = require('../utils/ApiError');
+const ERROR_CODES = require('../constants/errorCodes');
+const { PACKAGE_STATUS, DEFAULT_CURRENCY } = require('../constants/packageConstants');
+
+const PUBLIC_FIELDS =
+  'name badge dept chartCount price mrp description highlightNote features accessDays ctaLabel footnote featured';
+const DEPARTMENT_FIELDS = 'name icon group order isActive';
+const CHEAPEST_FIRST = { price: 1, _id: 1 };
+
+const activeFilter = (extra = {}) => ({ status: PACKAGE_STATUS.ACTIVE, deletedAt: null, ...extra });
+
+const calculateDiscountPercent = (price, mrp) => {
+  if (!mrp || !price || mrp <= price) return 0;
+  return Math.round(((mrp - price) / mrp) * 100);
+};
+
+const toDepartmentDTO = (department) =>
+  department
+    ? {
+        id: department._id,
+        name: department.name || '',
+        icon: department.icon || '',
+        group: department.group || '',
+      }
+    : null;
+
+const toPackageDTO = (pkg, departmentsById) => ({
+  id: pkg._id.toString(),
+  name: pkg.name || '',
+  badge: pkg.badge || '',
+  dept: pkg.dept || '',
+  department: toDepartmentDTO(departmentsById.get(pkg.dept)),
+  chartCount: pkg.chartCount ?? 0,
+  price: pkg.price ?? 0,
+  mrp: pkg.mrp && pkg.mrp > (pkg.price ?? 0) ? pkg.mrp : null,
+  discountPercent: calculateDiscountPercent(pkg.price, pkg.mrp),
+  description: pkg.description || '',
+  highlightNote: pkg.highlightNote || '',
+  features: pkg.features || [],
+  accessDays: pkg.accessDays ?? 0,
+  ctaLabel: pkg.ctaLabel || '',
+  footnote: pkg.footnote || '',
+  featured: Boolean(pkg.featured),
+});
+
+const loadDepartmentsById = async (deptIds) => {
+  const ids = [...new Set(deptIds.filter(Boolean))];
+  if (!ids.length) return new Map();
+  const departments = await Department.find({ _id: { $in: ids } }, DEPARTMENT_FIELDS).lean();
+  return new Map(departments.map((department) => [department._id, department]));
+};
+
+const findPackages = async (filter) => {
+  const packages = await Package.find(activeFilter(filter), PUBLIC_FIELDS).sort(CHEAPEST_FIRST).lean();
+  const departmentsById = await loadDepartmentsById(packages.map((pkg) => pkg.dept));
+  return packages.map((pkg) => toPackageDTO(pkg, departmentsById));
+};
+
+const listActivePackages = async ({ dept } = {}) => {
+  const results = await findPackages(dept ? { dept } : {});
+  return { results, totalResults: results.length, currency: DEFAULT_CURRENCY };
+};
+
+const listDepartmentsWithPackages = async () => {
+  const summaries = await Package.aggregate([
+    { $match: activeFilter({ dept: { $nin: [null, ''] } }) },
+    { $group: { _id: '$dept', packages: { $sum: 1 }, fromPrice: { $min: '$price' } } },
+  ]);
+
+  const departmentsById = await loadDepartmentsById(summaries.map((summary) => summary._id));
+  const results = summaries
+    .map((summary) => ({ summary, department: departmentsById.get(summary._id) }))
+    .filter(({ department }) => department && department.isActive !== false)
+    .sort((a, b) => (a.department.order ?? 0) - (b.department.order ?? 0))
+    .map(({ summary, department }) => ({
+      ...toDepartmentDTO(department),
+      packages: summary.packages,
+      fromPrice: summary.fromPrice ?? 0,
+    }));
+
+  return { results, totalResults: results.length, currency: DEFAULT_CURRENCY };
+};
+
+const getDepartmentPackages = async (deptId) => {
+  const department = await Department.findById(deptId, DEPARTMENT_FIELDS).lean();
+  if (!department) throw ApiError.notFound('Department not found', ERROR_CODES.DEPARTMENT_NOT_FOUND);
+
+  const results = await findPackages({ dept: deptId });
+  return {
+    department: toDepartmentDTO(department),
+    results,
+    totalResults: results.length,
+    currency: DEFAULT_CURRENCY,
+  };
+};
+
+module.exports = {
+  listActivePackages,
+  listDepartmentsWithPackages,
+  getDepartmentPackages,
+};

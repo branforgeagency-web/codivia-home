@@ -1,44 +1,51 @@
 ﻿const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const ApiError = require('../utils/ApiError');
+const ERROR_CODES = require('../constants/errorCodes');
+const asyncHandler = require('../utils/asyncHandler');
+const { verifyAccessToken } = require('../utils/tokenUtils');
 
-/**
- * Protect routes - Verifies JWT Bearer token and attaches user object to req.user.
- */
-const protect = async (req, res, next) => {
-  let token;
+const extractBearerToken = (req) => {
+  const header = req.get('authorization') || '';
+  const [scheme, token] = header.split(' ');
+  return scheme === 'Bearer' && token ? token : null;
+};
 
-  if (
-    req.headers.authorization &&
-    req.headers.authorization.startsWith('Bearer')
-  ) {
-    token = req.headers.authorization.split(' ')[1];
-  }
-
-  if (!token) {
-    return res.status(401).json({
-      success: false,
-      message: 'Not authorized to access this route. Please provide a valid token.',
-    });
-  }
-
+const decodeAccessToken = (token) => {
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'codivia_super_secret_jwt_key_2026');
-    req.user = await User.findById(decoded.id).select('-password');
-
-    if (!req.user) {
-      return res.status(401).json({
-        success: false,
-        message: 'The user belonging to this token no longer exists.',
-      });
+    return verifyAccessToken(token);
+  } catch (error) {
+    if (error instanceof jwt.TokenExpiredError) {
+      throw ApiError.unauthorized('Access token has expired.', ERROR_CODES.ACCESS_TOKEN_EXPIRED);
     }
-
-    next();
-  } catch (err) {
-    return res.status(401).json({
-      success: false,
-      message: 'Token is invalid or expired.',
-    });
+    throw ApiError.unauthorized('Access token is invalid.', ERROR_CODES.ACCESS_TOKEN_INVALID);
   }
 };
 
-module.exports = { protect };
+const protect = asyncHandler(async (req, res, next) => {
+  const token = extractBearerToken(req);
+  if (!token) {
+    throw ApiError.unauthorized('Authentication required.', ERROR_CODES.ACCESS_TOKEN_MISSING);
+  }
+
+  const payload = decodeAccessToken(token);
+  const user = await User.findActiveById(payload.sub);
+  if (!user) {
+    throw ApiError.unauthorized('The account for this session is no longer active.', ERROR_CODES.USER_NOT_FOUND);
+  }
+  if (user.changedPasswordAfter(payload.iat)) {
+    throw ApiError.unauthorized('Password was changed. Please sign in again.', ERROR_CODES.PASSWORD_CHANGED);
+  }
+
+  req.user = user;
+  next();
+});
+
+const authorize = (...roles) => (req, res, next) => {
+  if (!req.user || !roles.includes(req.user.role)) {
+    return next(ApiError.forbidden());
+  }
+  return next();
+};
+
+module.exports = { protect, authorize };

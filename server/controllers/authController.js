@@ -1,160 +1,85 @@
-﻿const jwt = require('jsonwebtoken');
-const User = require('../models/User');
+﻿const authService = require('../services/authService');
+const { buildUserProfile } = require('../services/enrolmentService');
+const asyncHandler = require('../utils/asyncHandler');
+const HTTP_STATUS = require('../constants/httpStatus');
+const { sendSuccess } = require('../utils/apiResponse');
+const { getClientContext } = require('../utils/requestContext');
+const { setRefreshCookie, clearRefreshCookie, readRefreshCookie } = require('../utils/cookieUtils');
 
-/**
- * Generate signed JWT token
- */
-const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET || 'codivia_super_secret_jwt_key_2026', {
-    expiresIn: process.env.JWT_EXPIRE || '30d',
+const toIsoString = (value) => (value ? new Date(value).toISOString() : null);
+
+const buildSessionPayload = async (user, tokens) => ({
+  user: await buildUserProfile(user),
+  tokens: {
+    access: {
+      token: tokens.accessToken,
+      expiresAt: toIsoString(tokens.accessTokenExpiresAt),
+    },
+    refresh: {
+      token: tokens.refreshToken,
+      expiresAt: toIsoString(tokens.refreshTokenExpiresAt),
+    },
+  },
+});
+
+const readRefreshToken = (req) => req.validated?.refreshToken || req.body?.refreshToken || readRefreshCookie(req);
+
+const startSession = async (res, { user, tokens }, { statusCode, message }) => {
+  setRefreshCookie(res, tokens.refreshToken, {
+    expiresAt: tokens.refreshTokenExpiresAt,
+    persistent: tokens.persistent,
   });
+  return sendSuccess(res, { statusCode, message, data: await buildSessionPayload(user, tokens) });
 };
 
-/**
- * @desc    Register a new coder / student user
- * @route   POST /api/auth/register
- * @access  Public
- */
-const registerUser = async (req, res, next) => {
+const register = asyncHandler(async (req, res) => {
+  const session = await authService.register(req.validated, getClientContext(req));
+  return startSession(res, session, {
+    statusCode: HTTP_STATUS.CREATED,
+    message: 'Account created successfully. Welcome to Codivia!',
+  });
+});
+
+const login = asyncHandler(async (req, res) => {
+  const session = await authService.login(req.validated, getClientContext(req));
+  return startSession(res, session, {
+    statusCode: HTTP_STATUS.OK,
+    message: 'Signed in successfully.',
+  });
+});
+
+const refresh = asyncHandler(async (req, res) => {
   try {
-    const { fullName, email, password, specialty } = req.body;
-
-    if (!fullName || !email || !password) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide full name, email and password.',
-      });
-    }
-
-    // Check if user already exists
-    const existingUser = await User.findOne({ email: email.toLowerCase() });
-    if (existingUser) {
-      return res.status(400).json({
-        success: false,
-        message: 'An account with this email address already exists. Please sign in.',
-      });
-    }
-
-    // Create user in MongoDB
-    const user = await User.create({
-      fullName,
-      email: email.toLowerCase(),
-      password,
-      specialty: specialty || 'All Specialties',
-    });
-
-    const token = generateToken(user._id);
-
-    res.status(201).json({
-      success: true,
-      message: 'Registration successful. Welcome to Codivia!',
-      token,
-      user: {
-        id: user._id,
-        fullName: user.fullName,
-        email: user.email,
-        specialty: user.specialty,
-        role: user.role,
-        paid: user.paid,
-        chartsCompleted: user.chartsCompleted,
-        auditScore: user.auditScore,
-      },
-    });
+    const session = await authService.refreshSession(readRefreshToken(req), getClientContext(req));
+    return startSession(res, session, { statusCode: HTTP_STATUS.OK, message: 'Session refreshed.' });
   } catch (error) {
-    next(error);
+    clearRefreshCookie(res);
+    throw error;
   }
-};
+});
 
-/**
- * @desc    Authenticate user & get token
- * @route   POST /api/auth/login
- * @access  Public
- */
-const loginUser = async (req, res, next) => {
-  try {
-    const { email, password } = req.body;
+const logout = asyncHandler(async (req, res) => {
+  await authService.logout(readRefreshToken(req));
+  clearRefreshCookie(res);
+  return sendSuccess(res, { message: 'Signed out successfully.' });
+});
 
-    if (!email || !password) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide email and password.',
-      });
-    }
+const logoutAll = asyncHandler(async (req, res) => {
+  await authService.logoutAllDevices(req.user._id);
+  clearRefreshCookie(res);
+  return sendSuccess(res, { message: 'Signed out from all devices.' });
+});
 
-    // Find user by email and explicitly select password
-    const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
-
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid email or password.',
-      });
-    }
-
-    // Check password match
-    const isMatch = await user.matchPassword(password);
-    if (!isMatch) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid email or password.',
-      });
-    }
-
-    // Update lastLogin timestamp
-    user.lastLogin = Date.now();
-    await user.save({ validateBeforeSave: false });
-
-    const token = generateToken(user._id);
-
-    res.status(200).json({
-      success: true,
-      message: 'Signed in successfully.',
-      token,
-      user: {
-        id: user._id,
-        fullName: user.fullName,
-        email: user.email,
-        specialty: user.specialty,
-        role: user.role,
-        paid: user.paid,
-        chartsCompleted: user.chartsCompleted,
-        auditScore: user.auditScore,
-      },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-/**
- * @desc    Get current authenticated user profile
- * @route   GET /api/auth/me
- * @access  Private
- */
-const getMe = async (req, res, next) => {
-  try {
-    const user = await User.findById(req.user.id);
-    res.status(200).json({
-      success: true,
-      user: {
-        id: user._id,
-        fullName: user.fullName,
-        email: user.email,
-        specialty: user.specialty,
-        role: user.role,
-        paid: user.paid,
-        chartsCompleted: user.chartsCompleted,
-        auditScore: user.auditScore,
-        createdAt: user.createdAt,
-      },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
+const getMe = asyncHandler(async (req, res) => {
+  const user = await authService.getProfile(req.user._id);
+  return sendSuccess(res, { message: 'Profile loaded.', data: { user: await buildUserProfile(user) } });
+});
 
 module.exports = {
-  registerUser,
-  loginUser,
+  register,
+  login,
+  refresh,
+  logout,
+  logoutAll,
   getMe,
 };

@@ -1,29 +1,54 @@
-﻿/**
- * Global Error Handler Middleware
- */
-const errorHandler = (err, req, res, next) => {
-  let error = { ...err };
-  error.message = err.message;
+﻿const env = require('../config/env');
+const ApiError = require('../utils/ApiError');
+const HTTP_STATUS = require('../constants/httpStatus');
+const ERROR_CODES = require('../constants/errorCodes');
 
-  // Log to console for dev
-  console.error('[Server Error]:', err);
+const normalizeError = (err) => {
+  if (err instanceof ApiError) return err;
 
-  // Mongoose duplicate key
   if (err.code === 11000) {
-    const message = 'An account with this email address already exists.';
-    return res.status(400).json({ success: false, message });
+    const field = Object.keys(err.keyValue || {})[0] || 'field';
+    const message = field === 'email' ? 'An account with this email already exists.' : `Duplicate value for ${field}.`;
+    return new ApiError(HTTP_STATUS.CONFLICT, message, ERROR_CODES.EMAIL_IN_USE);
   }
 
-  // Mongoose validation error
   if (err.name === 'ValidationError') {
-    const message = Object.values(err.errors).map((val) => val.message).join(', ');
-    return res.status(400).json({ success: false, message });
+    const details = Object.values(err.errors).map((item) => ({ field: item.path, message: item.message }));
+    return ApiError.badRequest(details[0]?.message || 'Validation failed.', ERROR_CODES.VALIDATION_FAILED, details);
   }
 
-  res.status(error.statusCode || 500).json({
+  if (err.name === 'CastError') {
+    return ApiError.badRequest(`Invalid value for ${err.path}.`);
+  }
+
+  if (err.type === 'entity.parse.failed') {
+    return ApiError.badRequest('Request body contains invalid JSON.');
+  }
+
+  const status = err.statusCode || err.status || HTTP_STATUS.INTERNAL_SERVER_ERROR;
+  const message = status < 500 ? err.message : 'Something went wrong. Please try again later.';
+  return new ApiError(status, message, ERROR_CODES.INTERNAL_ERROR);
+};
+
+const notFound = (req, res, next) => {
+  next(ApiError.notFound(`Route not found: ${req.method} ${req.originalUrl}`));
+};
+
+const errorHandler = (err, req, res, next) => {
+  const error = normalizeError(err);
+
+  if (error.statusCode >= 500) {
+    console.error('[Server Error]', err);
+  }
+
+  res.status(error.statusCode).json({
     success: false,
-    message: error.message || 'Internal Server Error',
+    code: error.statusCode,
+    errorCode: error.code,
+    message: error.message,
+    ...(error.details ? { details: error.details } : {}),
+    ...(!env.isProduction && error.statusCode >= 500 ? { stack: err.stack } : {}),
   });
 };
 
-module.exports = { errorHandler };
+module.exports = { notFound, errorHandler };

@@ -1,4 +1,5 @@
-﻿const mongoose = require('mongoose');
+const mongoose = require('mongoose');
+const COLLECTIONS = require('../constants/collections');
 
 const paymentSchema = new mongoose.Schema(
   {
@@ -22,7 +23,7 @@ const paymentSchema = new mongoose.Schema(
     },
     amount: {
       type: Number,
-      required: true, // In INR (e.g., 8999)
+      required: true,
     },
     currency: {
       type: String,
@@ -52,4 +53,4 @@ const paymentSchema = new mongoose.Schema(
   }
 );
 
-module.exports = mongoose.model('Payment', paymentSchema);
+module.exports = mongoose.model('Payment', paymentSchema, COLLECTIONS.PAYMENTS);

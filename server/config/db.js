@@ -1,52 +1,49 @@
 const mongoose = require('mongoose');
 const dns = require('dns');
+const env = require('./env');
 
-// Fix for Windows / ISP DNS blocking MongoDB Atlas SRV records:
+const CONNECT_OPTIONS = { serverSelectionTimeoutMS: 6000 };
+const ATLAS_CLUSTER_HOST = 'cluster0.ytkhxbk.mongodb.net';
+
 try {
   dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
-} catch (e) {
-  // Ignore if custom dns servers cannot be set
+} catch {
+  console.warn('[MongoDB] Custom DNS servers could not be applied.');
 }
 
-/**
- * Connect to MongoDB instance (local, Atlas SRV, or Atlas Direct Shards).
- */
-const connectDB = async () => {
-  let uri = process.env.MONGODB_URI || process.env.MONGO_URI || 'mongodb://localhost:27017/codivia';
+const buildDirectShardUri = (srvUri) => {
+  const match = srvUri.match(/mongodb\+srv:\/\/([^:]+):([^@]+)@[^/]+\/([^?]*)/);
+  if (!match) return null;
+  const [, username, password, databaseName] = match;
+  return `mongodb://${username}:${password}@ac-muaytxd-shard-00-00.ytkhxbk.mongodb.net:27017,ac-muaytxd-shard-00-01.ytkhxbk.mongodb.net:27017,ac-muaytxd-shard-00-02.ytkhxbk.mongodb.net:27017/${databaseName || 'Codivia'}?ssl=true&replicaSet=atlas-n3pyh9-shard-0&authSource=admin&retryWrites=true&w=majority`;
+};
 
-  // If using default local placeholder, connect directly
+const connect = async (uri, label) => {
+  const conn = await mongoose.connect(uri, CONNECT_OPTIONS);
+  console.log(`[MongoDB Connected${label}] ${conn.connection.host} (${conn.connection.name})`);
+};
+
+const connectDB = async () => {
+  const uri = env.mongoUri;
+
   try {
-    const conn = await mongoose.connect(uri, {
-      serverSelectionTimeoutMS: 6000,
-    });
-    console.log(`[MongoDB Connected]: ${conn.connection.host} (${conn.connection.name})`);
+    await connect(uri, '');
     return;
   } catch (error) {
-    // If SRV lookup failed on cluster0.ytkhxbk.mongodb.net, fallback to direct shards
-    if (error.message.includes('querySrv') && uri.includes('cluster0.ytkhxbk.mongodb.net')) {
-      console.log('[MongoDB]: SRV lookup blocked by ISP DNS. Falling back to direct cluster shards...');
-      
-      const match = uri.match(/mongodb\+srv:\/\/([^:]+):([^@]+)@/);
-      if (match) {
-        const username = match[1];
-        const password = match[2];
-        const directUri = `mongodb://${username}:${password}@ac-muaytxd-shard-00-00.ytkhxbk.mongodb.net:27017,ac-muaytxd-shard-00-01.ytkhxbk.mongodb.net:27017,ac-muaytxd-shard-00-02.ytkhxbk.mongodb.net:27017/codivia?ssl=true&replicaSet=atlas-n3pyh9-shard-0&authSource=admin&retryWrites=true&w=majority`;
+    const srvBlocked = error.message.includes('querySrv') && uri.includes(ATLAS_CLUSTER_HOST);
+    const directUri = srvBlocked ? buildDirectShardUri(uri) : null;
 
-        try {
-          const directConn = await mongoose.connect(directUri, {
-            serverSelectionTimeoutMS: 6000,
-          });
-          console.log(`[MongoDB Connected via Direct Shards]: ${directConn.connection.host} (${directConn.connection.name})`);
-          return;
-        } catch (directError) {
-          console.error(`[MongoDB Connection Error]: ${directError.message}`);
-        }
-      }
-    } else {
-      console.error(`[MongoDB Connection Error]: ${error.message}`);
+    if (!directUri) {
+      console.error(`[MongoDB Connection Error] ${error.message}`);
+      return;
     }
 
-    console.warn('Backend will continue running in memory / offline mode for local development.');
+    console.log('[MongoDB] SRV lookup blocked. Falling back to direct cluster shards...');
+    try {
+      await connect(directUri, ' via Direct Shards');
+    } catch (directError) {
+      console.error(`[MongoDB Connection Error] ${directError.message}`);
+    }
   }
 };
 

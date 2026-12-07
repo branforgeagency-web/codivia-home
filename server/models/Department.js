@@ -1,0 +1,20 @@
+const mongoose = require('mongoose');
+const COLLECTIONS = require('../constants/collections');
+
+const departmentSchema = new mongoose.Schema(
+  {
+    _id: String,
+    name: String,
+    group: String,
+    icon: String,
+    order: Number,
+    isActive: Boolean,
+  },
+  {
+    timestamps: true,
+    autoIndex: false,
+    autoCreate: false,
+  }
+);
+
+module.exports = mongoose.model('Department', departmentSchema, COLLECTIONS.DEPARTMENTS);

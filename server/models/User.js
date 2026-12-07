@@ -1,80 +1,70 @@
 ﻿const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const env = require('../config/env');
+const COLLECTIONS = require('../constants/collections');
+const { USER_ROLES, USER_STATUS } = require('../constants/userConstants');
+
+const { ObjectId } = mongoose.Schema.Types;
 
 const userSchema = new mongoose.Schema(
   {
-    fullName: {
-      type: String,
-      required: [true, 'Please provide your full name'],
-      trim: true,
-      maxlength: [100, 'Name cannot exceed 100 characters'],
-    },
-    email: {
-      type: String,
-      required: [true, 'Please provide an email address'],
-      unique: true,
-      lowercase: true,
-      trim: true,
-      match: [
-        /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,})+$/,
-        'Please provide a valid email address',
-      ],
-    },
-    password: {
-      type: String,
-      required: [true, 'Please provide a password'],
-      minlength: [6, 'Password must be at least 6 characters long'],
-      select: false, // Do not return password by default in queries
-    },
-    specialty: {
-      type: String,
-      default: 'All Specialties',
-      trim: true,
-    },
-    role: {
-      type: String,
-      enum: ['student', 'coder', 'instructor', 'admin'],
-      default: 'coder',
-    },
-    paid: {
-      type: Boolean,
-      default: false,
-    },
-    enrolledAt: {
-      type: Date,
-      default: null,
-    },
-    chartsCompleted: {
-      type: Number,
-      default: 0,
-    },
-    auditScore: {
-      type: Number,
-      default: 0,
-    },
-    lastLogin: {
-      type: Date,
-      default: Date.now,
-    },
+    name: { type: String, required: true, trim: true },
+    email: { type: String, required: true, lowercase: true, trim: true },
+    password: { type: String, required: true, select: false },
+    role: { type: String, enum: Object.values(USER_ROLES), default: USER_ROLES.STUDENT },
+    studentId: { type: String, default: null },
+    status: { type: String, default: USER_STATUS.ACTIVE },
+    phone: { type: String, default: null },
+    organization: { type: String, default: null },
+    passwordChangedAt: { type: Date, default: Date.now },
+    lastLoginAt: { type: Date, default: null },
+    createdBy: { type: ObjectId, ref: 'User', default: null },
+    deletedAt: { type: Date, default: null },
+    deletedBy: { type: ObjectId, ref: 'User', default: null },
   },
   {
     timestamps: true,
+    autoIndex: false,
+    autoCreate: false,
   }
 );
 
-// Hash password before saving if modified
-userSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) {
-    return next();
-  }
-  const salt = await bcrypt.genSalt(12);
-  this.password = await bcrypt.hash(this.password, salt);
-  next();
+userSchema.pre('save', async function hashPassword(next) {
+  if (!this.isModified('password')) return next();
+  this.password = await bcrypt.hash(this.password, env.security.bcryptRounds);
+  return next();
 });
 
-// Compare entered password with hashed password
-userSchema.methods.matchPassword = async function (enteredPassword) {
-  return await bcrypt.compare(enteredPassword, this.password);
+userSchema.methods.matchPassword = function matchPassword(candidate) {
+  return bcrypt.compare(candidate, this.password);
 };
 
-module.exports = mongoose.model('User', userSchema);
+userSchema.methods.isActive = function isActive() {
+  return this.status === USER_STATUS.ACTIVE && !this.deletedAt;
+};
+
+userSchema.methods.changedPasswordAfter = function changedPasswordAfter(tokenIssuedAtSeconds) {
+  if (!this.passwordChangedAt || !tokenIssuedAtSeconds) return false;
+  return Math.floor(this.passwordChangedAt.getTime() / 1000) > tokenIssuedAtSeconds;
+};
+
+userSchema.methods.toPublicJSON = function toPublicJSON() {
+  return {
+    id: this._id.toString(),
+    name: this.name,
+    email: this.email,
+    role: this.role,
+    studentId: this.studentId,
+    phone: this.phone,
+    organization: this.organization,
+    status: this.status,
+    lastLoginAt: this.lastLoginAt,
+    createdAt: this.createdAt,
+  };
+};
+
+userSchema.statics.findActiveById = function findActiveById(id) {
+  return this.findOne({ _id: id, status: USER_STATUS.ACTIVE, deletedAt: null });
+};
+
+module.exports = mongoose.model('User', userSchema, COLLECTIONS.USERS);
