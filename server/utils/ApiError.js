@@ -30,6 +30,14 @@ class ApiError extends Error {
   static conflict(message, code) {
     return new ApiError(HTTP_STATUS.CONFLICT, message, code);
   }
+
+  static badGateway(message, code = ERROR_CODES.PAYMENT_GATEWAY_ERROR) {
+    return new ApiError(HTTP_STATUS.BAD_GATEWAY, message, code);
+  }
+
+  static serviceUnavailable(message, code) {
+    return new ApiError(HTTP_STATUS.SERVICE_UNAVAILABLE, message, code);
+  }
 }
 
 module.exports = ApiError;

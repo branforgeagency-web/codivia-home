@@ -22,7 +22,7 @@ const validate = (schema, source = 'body') => (req, res, next) => {
     return next(ApiError.badRequest(errors[0].message, ERROR_CODES.VALIDATION_FAILED, errors));
   }
 
-  req.validated = cleaned;
+  req.validated = { ...(req.validated || {}), ...cleaned };
   return next();
 };
 

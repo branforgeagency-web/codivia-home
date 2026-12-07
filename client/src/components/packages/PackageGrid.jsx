@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { usePackages } from '../../hooks/usePackages.js'
+import { useCheckout } from '../../features/payment/index.js'
 import PackageCard from './PackageCard.jsx'
 import PackageCardSkeleton from './PackageCardSkeleton.jsx'
 
@@ -22,10 +23,9 @@ export default function PackageGrid({
   chartLabel,
   onBuy,
   onShowAll,
-  processingPackageId = null,
-  disabled = false,
   className = '',
 }) {
+  const { activePackageId, isBusy, isOwned, paymentsEnabled } = useCheckout()
   const { packages, currency, department, isLoading, isError, isEmpty, error, reload } = usePackages({ deptId })
   const [selectedId, setSelectedId] = useState(null)
 
@@ -99,8 +99,10 @@ export default function PackageGrid({
           currency={currency}
           chartLabel={chartLabel}
           isSelected={selectedId === pkg.id}
-          isProcessing={processingPackageId === pkg.id}
-          disabled={disabled}
+          isProcessing={activePackageId === pkg.id}
+          isOwned={isOwned(pkg.id)}
+          isUnavailable={paymentsEnabled === false}
+          disabled={isBusy || paymentsEnabled === false}
           onSelect={(selected) => setSelectedId(selected.id)}
           onBuy={onBuy}
         />

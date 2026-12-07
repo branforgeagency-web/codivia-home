@@ -8,8 +8,10 @@ const normalizeError = (err) => {
 
   if (err.code === 11000) {
     const field = Object.keys(err.keyValue || {})[0] || 'field';
-    const message = field === 'email' ? 'An account with this email already exists.' : `Duplicate value for ${field}.`;
-    return new ApiError(HTTP_STATUS.CONFLICT, message, ERROR_CODES.EMAIL_IN_USE);
+    if (field === 'email') {
+      return new ApiError(HTTP_STATUS.CONFLICT, 'An account with this email already exists.', ERROR_CODES.EMAIL_IN_USE);
+    }
+    return new ApiError(HTTP_STATUS.CONFLICT, 'This request conflicts with an existing record.', ERROR_CODES.DUPLICATE_VALUE);
   }
 
   if (err.name === 'ValidationError') {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import DepartmentFilter from './DepartmentFilter.jsx'
 import PackageGrid from './PackageGrid.jsx'
 
-export default function PackageBrowser({ initialDeptId = null, onBuy, processingPackageId, disabled, className = '' }) {
+export default function PackageBrowser({ initialDeptId = null, onBuy, className = '' }) {
   const [selectedDeptId, setSelectedDeptId] = useState(initialDeptId)
 
   useEffect(() => {
@@ -11,14 +11,12 @@ export default function PackageBrowser({ initialDeptId = null, onBuy, processing
 
   return (
     <div className={className}>
-      <DepartmentFilter selectedDeptId={selectedDeptId} onSelect={setSelectedDeptId} disabled={disabled} />
+      <DepartmentFilter selectedDeptId={selectedDeptId} onSelect={setSelectedDeptId} />
       <PackageGrid
         className="mt-10"
         deptId={selectedDeptId}
         onBuy={onBuy}
         onShowAll={selectedDeptId ? () => setSelectedDeptId(null) : undefined}
-        processingPackageId={processingPackageId}
-        disabled={disabled}
       />
     </div>
   )

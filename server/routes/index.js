@@ -2,6 +2,7 @@ const express = require('express');
 const authRoutes = require('./authRoutes');
 const paymentRoutes = require('./paymentRoutes');
 const packageRoutes = require('./packageRoutes');
+const { PAYMENT_ROUTE_PATHS } = require('../constants/paymentConstants');
 
 const router = express.Router();
 
@@ -15,7 +16,7 @@ router.get('/health', (req, res) => {
 });
 
 router.use('/auth', authRoutes);
-router.use('/payment', paymentRoutes);
+router.use(PAYMENT_ROUTE_PATHS.BASE, paymentRoutes);
 router.use('/packages', packageRoutes);
 
 module.exports = router;

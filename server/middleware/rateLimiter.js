@@ -3,12 +3,13 @@ const env = require('../config/env');
 const HTTP_STATUS = require('../constants/httpStatus');
 const ERROR_CODES = require('../constants/errorCodes');
 
-const createLimiter = ({ windowMinutes, max, message }) =>
+const createLimiter = ({ windowMinutes, max, message, keyGenerator }) =>
   rateLimit({
     windowMs: windowMinutes * 60 * 1000,
     limit: max,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    ...(keyGenerator ? { keyGenerator } : {}),
     handler: (req, res) =>
       res.status(HTTP_STATUS.TOO_MANY_REQUESTS).json({
         success: false,
@@ -30,4 +31,33 @@ const refreshLimiter = createLimiter({
   message: 'Too many session refresh requests. Please slow down.',
 });
 
-module.exports = { createLimiter, authLimiter, refreshLimiter };
+// Payment limiters run after `protect`, so they are keyed by account rather than IP:
+// one user cannot hammer the gateway from many IPs, and shared IPs (offices, colleges) do not block each other.
+const byUser = (req) => `user:${req.user._id.toString()}`;
+
+const paymentLimiter = (max, message) =>
+  createLimiter({ windowMinutes: env.payment.rateLimit.windowMinutes, max, message, keyGenerator: byUser });
+
+const paymentOrderLimiter = paymentLimiter(
+  env.payment.rateLimit.orderMax,
+  'Too many checkout attempts. Please wait a few minutes before trying again.'
+);
+
+const paymentVerifyLimiter = paymentLimiter(
+  env.payment.rateLimit.verifyMax,
+  'Too many verification requests. Please wait a moment.'
+);
+
+const paymentStatusLimiter = paymentLimiter(
+  env.payment.rateLimit.statusMax,
+  'Too many status checks. Please wait a moment.'
+);
+
+module.exports = {
+  createLimiter,
+  authLimiter,
+  refreshLimiter,
+  paymentOrderLimiter,
+  paymentVerifyLimiter,
+  paymentStatusLimiter,
+};

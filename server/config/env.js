@@ -13,6 +13,19 @@ const requireInProduction = (key, fallback) => {
   return fallback;
 };
 
+const readTrimmed = (key) => (process.env[key] || '').trim();
+
+const parseNumber = (value, fallback) => {
+  if (value === undefined || value === '') return fallback;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+};
+
+const parseBoolean = (value, fallback) => {
+  if (value === undefined || value === '') return fallback;
+  return ['1', 'true', 'yes', 'on'].includes(String(value).trim().toLowerCase());
+};
+
 const parseList = (value) =>
   (value || '')
     .split(',')
@@ -57,9 +70,30 @@ const env = Object.freeze({
   },
 
   razorpay: {
-    keyId: process.env.RAZORPAY_KEY_ID,
-    keySecret: process.env.RAZORPAY_KEY_SECRET,
-    webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET,
+    keyId: readTrimmed('RAZORPAY_KEY_ID'),
+    keySecret: readTrimmed('RAZORPAY_KEY_SECRET'),
+    webhookSecret: readTrimmed('RAZORPAY_WEBHOOK_SECRET'),
+    requestTimeoutMs: parseNumber(process.env.RAZORPAY_REQUEST_TIMEOUT_MS, 15000),
+  },
+
+  payment: {
+    currency: (readTrimmed('PAYMENT_CURRENCY') || 'INR').toUpperCase(),
+    businessName: readTrimmed('PAYMENT_BUSINESS_NAME') || 'Codivia',
+    themeColor: readTrimmed('PAYMENT_THEME_COLOR') || '#F26722',
+    logoUrl: readTrimmed('PAYMENT_LOGO_URL'),
+    receiptPrefix: readTrimmed('PAYMENT_RECEIPT_PREFIX') || 'cdv',
+    orderTtlMinutes: parseNumber(process.env.PAYMENT_ORDER_TTL_MINUTES, 30),
+    captureAuthorized: parseBoolean(process.env.PAYMENT_CAPTURE_AUTHORIZED, true),
+    reconcileThrottleSeconds: parseNumber(process.env.PAYMENT_RECONCILE_THROTTLE_SECONDS, 5),
+    reconcileIntervalMinutes: parseNumber(process.env.PAYMENT_RECONCILE_INTERVAL_MINUTES, 5),
+    reconcileBatchSize: parseNumber(process.env.PAYMENT_RECONCILE_BATCH_SIZE, 50),
+    webhookEventRetentionDays: parseNumber(process.env.PAYMENT_WEBHOOK_RETENTION_DAYS, 30),
+    rateLimit: {
+      windowMinutes: parseNumber(process.env.PAYMENT_RATE_LIMIT_WINDOW_MINUTES, 10),
+      orderMax: parseNumber(process.env.PAYMENT_ORDER_RATE_LIMIT_MAX, 15),
+      verifyMax: parseNumber(process.env.PAYMENT_VERIFY_RATE_LIMIT_MAX, 30),
+      statusMax: parseNumber(process.env.PAYMENT_STATUS_RATE_LIMIT_MAX, 120),
+    },
   },
 });
 

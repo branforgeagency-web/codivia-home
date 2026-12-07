@@ -5,6 +5,7 @@ import PackageBrowser from '../packages/PackageBrowser.jsx'
 import { formatCurrency } from '../../utils/formatCurrency.js'
 import { departments } from '../../data/departments.js'
 import CodiviaLogo from '../ui/CodiviaLogo.jsx'
+import { useCheckout } from '../../features/payment/index.js'
 
 export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user, onSignOut, isSigningOut = false }) {
   const dept = departments.find((d) => d.id === deptId) || departments[0]
@@ -18,6 +19,8 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
   const [caseProgress, setCaseProgress] = useState({})
   const [showCheckoutModal, setShowCheckoutModal] = useState(false)
   const [checkoutPackage, setCheckoutPackage] = useState(null)
+  const { isBusy: isCheckoutBusy, paymentsEnabled } = useCheckout()
+  const paymentsUnavailable = paymentsEnabled === false
 
   const activeCase = trialCases[activeCaseIndex] || trialCases[0]
 
@@ -614,17 +617,19 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
               {/* Action Buttons */}
               <div className="space-y-3">
                 <button
+                  type="button"
+                  disabled={isCheckoutBusy || paymentsUnavailable || !onCheckout}
                   onClick={() => {
                     setShowCheckoutModal(false)
-                    if (onCheckout) {
-                      onCheckout(checkoutPackage)
-                    } else {
-                      alert(`Enrolment for ${dept.name} ${checkoutPackage.name} initiated. Please sign in to verify your workspace access!`)
-                    }
+                    onCheckout?.(checkoutPackage)
                   }}
-                  className="w-full rounded-full bg-gradient-to-r from-accent via-accent-bright to-accent py-3.5 text-xs sm:text-sm font-bold uppercase tracking-wider text-white shadow-xl shadow-accent/30 hover:scale-[1.02] transition-all cursor-pointer"
+                  className="w-full rounded-full bg-gradient-to-r from-accent via-accent-bright to-accent py-3.5 text-xs sm:text-sm font-bold uppercase tracking-wider text-white shadow-xl shadow-accent/30 hover:scale-[1.02] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100"
                 >
-                  Pay with Razorpay / UPI / Card ({checkoutPackage.formattedPrice})
+                  {paymentsUnavailable
+                    ? 'Online payments opening soon'
+                    : isCheckoutBusy
+                      ? 'Payment in progress…'
+                      : `Pay with Razorpay / UPI / Card (${checkoutPackage.formattedPrice})`}
                 </button>
                 <button
                   onClick={() => setShowCheckoutModal(false)}

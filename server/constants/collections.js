@@ -5,6 +5,7 @@ const COLLECTIONS = Object.freeze({
   DEPARTMENTS: 'departments',
   REFRESH_TOKENS: 'home_refresh_tokens',
   PAYMENTS: 'home_payments',
+  PAYMENT_WEBHOOK_EVENTS: 'home_payment_webhook_events',
 });
 
 module.exports = COLLECTIONS;

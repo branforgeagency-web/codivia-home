@@ -36,7 +36,15 @@ const boolean = (label) => (value) =>
 const oneOf = (label, allowed) => (value) =>
   isBlank(value) || allowed.includes(value) ? null : `${label} must be one of: ${allowed.join(', ')}.`;
 
+const pattern = (label, regex) => (value) =>
+  isBlank(value) || (typeof value === 'string' && regex.test(value)) ? null : `${label} is invalid.`;
+
+const OBJECT_ID_PATTERN = /^[a-f0-9]{24}$/i;
+const objectId = (label) => pattern(label, OBJECT_ID_PATTERN);
+
 module.exports = {
+  pattern,
+  objectId,
   required,
   string,
   minLength,

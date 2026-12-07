@@ -49,14 +49,15 @@ server/
 ├── server.js            Starts the HTTP server after connecting to MongoDB
 ├── app.js               Express app: security middleware, CORS, routes, error handling
 ├── config/              env.js (all settings in one place), db.js
-├── constants/           HTTP status codes, API error codes
-├── models/              Mongoose schemas (User, RefreshToken, Payment)
+├── constants/           HTTP status codes, API error codes, payment statuses
+├── models/              Mongoose schemas (User, RefreshToken, Payment, WebhookEvent, ...)
 ├── validators/          Reusable rules + request schemas per feature
 ├── middleware/          protect/authorize, validate, rate limiters, error handler
-├── services/            Business logic (authService, tokenService)
+├── services/            Business logic (authService, tokenService, paymentService, razorpayGateway)
+├── jobs/                paymentReconciler: background safety net for unconfirmed payments
 ├── controllers/         Thin HTTP handlers that call services
 ├── routes/              index.js mounts every feature router under /api
-└── utils/               ApiError, sendSuccess, asyncHandler, token & cookie helpers
+└── utils/               ApiError, sendSuccess, asyncHandler, token, cookie & crypto helpers
 ```
 
 Request flow: `route → rate limiter → validate(schema) → controller → service → model`.
@@ -107,9 +108,28 @@ Token model:
 - Cross-site deployments (frontend and API on different domains) use `SameSite=None; Secure` automatically in production; override with `COOKIE_SAME_SITE` / `COOKIE_DOMAIN` if needed.
 
 ### Payments (Razorpay)
-- `POST /api/payment/create-order` — Create Razorpay order (Authenticated).
-- `POST /api/payment/verify-signature` — Cryptographic signature check & account upgrade to `paid: true` (Authenticated).
-- `POST /api/payment/webhook` — Razorpay webhook event listener.
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| GET | `/api/v1/payment/config` | Public | `{ enabled }`: whether Razorpay keys are configured |
+| POST | `/api/v1/payment/orders` | Bearer | `{ packageId }` → Razorpay checkout options. Price is read from the `packages` collection, never from the client |
+| POST | `/api/v1/payment/verify` | Bearer | `{ orderId, paymentId, signature }` from Checkout. `200` paid, `202` still confirming |
+| GET | `/api/v1/payment/orders/:orderId` | Bearer | Order status; re-checks with Razorpay while unsettled |
+| POST | `/api/v1/payment/orders/:orderId/attempts` | Bearer | `{ outcome: dismissed\|failed, code?, reason? }`: informational, also re-checks with Razorpay |
+| GET | `/api/v1/payment/purchases` | Bearer | The user's paid packages with access expiry |
+| POST | `/api/v1/payment/webhook` | Razorpay signature | Webhook receiver (raw body, HMAC verified, deduplicated) |
+
+Setup: set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` (see `.env.example`). Without keys the API starts normally and payment endpoints return `503 PAYMENT_NOT_CONFIGURED`. In the Razorpay Dashboard, enable **auto-capture** and add a webhook to `/api/v1/payment/webhook` for `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`. The client gets the key id from the order response; it is not set in the client.
+
+How a payment is protected:
+- **Server-side pricing**: the client sends only `packageId`; amount and currency come from the database and are checked again against Razorpay's order and payment.
+- **One open order per user + package**: a unique index on `openOrderKey` (plus in-process coalescing) makes repeated clicks, tabs and retries reuse one order, so a user can't be charged twice for one attempt.
+- **Two-step verification**: the checkout HMAC signature is checked with a constant-time compare, then the payment is fetched from Razorpay to confirm order id, amount, currency and `captured` status.
+- **Idempotent, atomic settlement**: checkout verify, webhook and reconciler use the same conditional update, so only one of them marks the order paid and the rest read the result.
+- **Recovery**: if verification can't reach Razorpay, the order becomes `processing`. It is settled by the client polling the order status, by the webhook, or by the background reconciler (`PAYMENT_RECONCILE_INTERVAL_MINUTES`). Expired orders are closed only after Razorpay confirms they hold no successful payment.
+- **Abuse limits**: per-account rate limits on order, verify and status endpoints. Gateway ids and signatures are format-validated. Forged signatures are counted and logged but never change a real order's state.
+
+Records live in `home_payments` (`status`: `created → processing → captured`, or `expired` / `failed` / `refunded`) and `home_payment_webhook_events` (TTL dedupe).
 
 ---
 

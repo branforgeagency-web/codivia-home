@@ -15,7 +15,7 @@ import Footer from './components/sections/Footer.jsx'
 import DepartmentLandingPage from './components/department/DepartmentLandingPage.jsx'
 import { useAuth } from './context/AuthContext.jsx'
 import { useAsyncAction } from './hooks/useAsyncAction.js'
-import { startEnrolmentPayment, PAYMENT_OUTCOME } from './lib/razorpay.js'
+import { useCheckout } from './features/payment/index.js'
 
 const DEPARTMENT_HASH_PREFIX = '#/department/'
 const DEFAULT_DEPARTMENT_ID = 'cardiology'
@@ -31,7 +31,7 @@ const navigateToHash = (hash) => {
 const scrollToElement = (element) => element?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
 export default function App() {
-  const { user, isAuthenticated, isInitializing, signOut, refreshUser } = useAuth()
+  const { user, isAuthenticated, isInitializing, signOut } = useAuth()
 
   const [hash, setHash] = useState(() => window.location.hash)
   const [authModal, setAuthModal] = useState({ isOpen: false, mode: AUTH_MODE.SIGN_IN })
@@ -92,31 +92,14 @@ export default function App() {
 
   const handleBackToHome = useCallback(() => navigateToHash(''), [])
 
-  const paymentAction = useAsyncAction(async () => {
-    const { outcome } = await startEnrolmentPayment({ user })
-    if (outcome === PAYMENT_OUTCOME.SUCCESS) {
-      await refreshUser()
-      window.alert('Payment confirmed! Your Codivia Coding Studio EHR Workspace access is now unlocked.')
-    }
-  })
-
-  const handlePay = useCallback(async () => {
-    if (!isAuthenticated) {
-      openSignIn()
-      return
-    }
-    const result = await paymentAction.run()
-    if (result.error) {
-      window.alert(result.error.message || 'Something went wrong starting payment. Please try again.')
-    }
-  }, [isAuthenticated, openSignIn, paymentAction])
+  const { buy: handleBuyPackage } = useCheckout({ onRequireAuth: openSignIn })
 
   if (activeDeptId) {
     return (
       <DepartmentLandingPage
         deptId={activeDeptId}
         onBack={handleBackToHome}
-        onCheckout={handlePay}
+        onCheckout={handleBuyPackage}
         user={user}
         onSignOut={signOutAction.run}
         isSigningOut={signOutAction.isPending}
@@ -153,7 +136,7 @@ export default function App() {
       <DepartmentsMatrix onOpenDepartmentPage={handleOpenDepartment} />
       <JourneyTimeline />
       <CodingTeaser onStartFree={handleStartFree} onSignIn={openSignIn} />
-      <PricingGate onPay={handlePay} isPaying={paymentAction.isPending} />
+      <PricingGate onBuy={handleBuyPackage} />
       <TrustFAQ />
       <Footer />
     </div>

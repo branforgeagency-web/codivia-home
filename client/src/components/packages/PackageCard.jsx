@@ -34,6 +34,8 @@ export default function PackageCard({
   currency,
   isSelected = false,
   isProcessing = false,
+  isOwned = false,
+  isUnavailable = false,
   disabled = false,
   chartLabel,
   onSelect,
@@ -42,6 +44,13 @@ export default function PackageCard({
   const theme = themeFor(pkg.featured)
   const price = formatCurrency(pkg.price, currency)
   const hasDiscount = pkg.mrp !== null && pkg.mrp > pkg.price
+  const buttonLabel = isOwned
+    ? 'Purchased ✓'
+    : isProcessing
+      ? 'Processing…'
+      : isUnavailable
+        ? 'Payments opening soon'
+        : `${pkg.ctaLabel || 'Buy pack'} • ${price}`
 
   return (
     <motion.article
@@ -121,12 +130,12 @@ export default function PackageCard({
             event.stopPropagation()
             onBuy?.(pkg, currency)
           }}
-          disabled={disabled || isProcessing}
+          disabled={disabled || isProcessing || isOwned}
           aria-busy={isProcessing}
           className={`w-full flex items-center justify-center gap-2 rounded-full px-4 py-3.5 leading-tight text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer hover:scale-[1.02] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100 ${theme.button}`}
         >
           {isProcessing && <span className="h-3.5 w-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin" />}
-          <span>{isProcessing ? 'Processing…' : `${pkg.ctaLabel || 'Buy pack'} • ${price}`}</span>
+          <span>{buttonLabel}</span>
         </button>
         {pkg.footnote && (
           <span className={`block text-center text-[10px] font-mono mt-2 ${theme.subtle}`}>🔒 {pkg.footnote}</span>

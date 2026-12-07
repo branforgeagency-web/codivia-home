@@ -13,8 +13,12 @@ export const ENDPOINTS = Object.freeze({
     DEPARTMENT: (deptId) => `/packages/departments/${encodeURIComponent(deptId)}`,
   }),
   PAYMENT: Object.freeze({
-    CREATE_ORDER: '/payment/create-order',
-    VERIFY_SIGNATURE: '/payment/verify-signature',
+    CONFIG: '/payment/config',
+    CREATE_ORDER: '/payment/orders',
+    ORDER_STATUS: (orderId) => `/payment/orders/${encodeURIComponent(orderId)}`,
+    RECORD_ATTEMPT: (orderId) => `/payment/orders/${encodeURIComponent(orderId)}/attempts`,
+    VERIFY: '/payment/verify',
+    PURCHASES: '/payment/purchases',
   }),
 })
 

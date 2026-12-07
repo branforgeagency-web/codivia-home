@@ -6,6 +6,10 @@ const cookieParser = require('cookie-parser');
 const env = require('./config/env');
 const apiRoutes = require('./routes');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
+const { PAYMENT_ROUTE_PATHS } = require('./constants/paymentConstants');
+
+const BODY_LIMIT = '1mb';
+const PAYMENT_WEBHOOK_PATH = `${env.apiPrefix}${PAYMENT_ROUTE_PATHS.BASE}${PAYMENT_ROUTE_PATHS.WEBHOOK}`;
 
 const app = express();
 
@@ -29,8 +33,11 @@ if (!env.isProduction) {
   app.use(morgan('dev'));
 }
 
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+// Webhook signatures are computed over the exact bytes Razorpay sent, so that route keeps its raw body.
+// The JSON parser below skips a body that has already been read.
+app.use(PAYMENT_WEBHOOK_PATH, express.raw({ type: '*/*', limit: BODY_LIMIT }));
+app.use(express.json({ limit: BODY_LIMIT }));
+app.use(express.urlencoded({ extended: true, limit: BODY_LIMIT }));
 app.use(cookieParser());
 
 app.get('/', (req, res) => {

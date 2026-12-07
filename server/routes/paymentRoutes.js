@@ -1,11 +1,35 @@
 ﻿const express = require('express');
-const { createOrder, verifyPayment, handleWebhook } = require('../controllers/paymentController');
+const paymentController = require('../controllers/paymentController');
 const { protect } = require('../middleware/authMiddleware');
+const validate = require('../middleware/validate');
+const { paymentOrderLimiter, paymentVerifyLimiter, paymentStatusLimiter } = require('../middleware/rateLimiter');
+const {
+  createOrderSchema,
+  verifyPaymentSchema,
+  orderParamsSchema,
+  recordAttemptSchema,
+} = require('../validators/paymentValidators');
+const { PAYMENT_ROUTE_PATHS } = require('../constants/paymentConstants');
 
 const router = express.Router();
 
-router.post('/create-order', protect, createOrder);
-router.post('/verify-signature', protect, verifyPayment);
-router.post('/webhook', handleWebhook);
+router.get('/config', paymentController.getConfig);
+
+// Signed by Razorpay and read as a raw Buffer (see app.js); never behind user auth.
+router.post(PAYMENT_ROUTE_PATHS.WEBHOOK, paymentController.handleWebhook);
+
+router.use(protect);
+
+router.post('/orders', paymentOrderLimiter, validate(createOrderSchema), paymentController.createOrder);
+router.get('/orders/:orderId', paymentStatusLimiter, validate(orderParamsSchema, 'params'), paymentController.getOrderStatus);
+router.post(
+  '/orders/:orderId/attempts',
+  paymentStatusLimiter,
+  validate(orderParamsSchema, 'params'),
+  validate(recordAttemptSchema),
+  paymentController.recordAttempt
+);
+router.post('/verify', paymentVerifyLimiter, validate(verifyPaymentSchema), paymentController.verifyPayment);
+router.get('/purchases', paymentStatusLimiter, paymentController.listPurchases);
 
 module.exports = router;
