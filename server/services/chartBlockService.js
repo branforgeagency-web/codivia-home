@@ -37,6 +37,14 @@ const countChartsByDeptLevel = async (deptIds) => {
   return counts;
 };
 
+// { "CARDIO" => 600, ... } for the given departments.
+const countChartsByDept = async (deptIds) => {
+  const ids = [...new Set(deptIds.filter(Boolean))];
+  if (!ids.length) return new Map();
+  const rows = await Chart.aggregate([{ $match: { dept: { $in: ids } } }, { $group: { _id: '$dept', count: { $sum: 1 } } }]);
+  return new Map(rows.map(({ _id, count }) => [_id, count]));
+};
+
 const chartsFor = (counts, dept, level) => counts.get(`${dept}:${normalizeLevel(level)}`) || 0;
 
 const blockCount = (totalCharts, chartCount) => (chartCount > 0 ? Math.floor(totalCharts / chartCount) : 0);
@@ -128,6 +136,7 @@ module.exports = {
   LEVEL_ALL,
   BLOCK_STATUS,
   normalizeLevel,
+  countChartsByDept,
   countChartsByDeptLevel,
   chartsFor,
   blockCount,

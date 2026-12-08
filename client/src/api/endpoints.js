@@ -12,6 +12,9 @@ export const ENDPOINTS = Object.freeze({
     DEPARTMENTS: '/packages/departments',
     DEPARTMENT: (deptId) => `/packages/departments/${encodeURIComponent(deptId)}`,
   }),
+  DEPARTMENTS: Object.freeze({
+    PUBLIC: '/departments/public',
+  }),
   PAYMENT: Object.freeze({
     CONFIG: '/payment/config',
     CREATE_ORDER: '/payment/orders',

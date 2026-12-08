@@ -1,15 +1,21 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { getDepartmentCases } from '../../data/departmentCases.js'
 import PackageBrowser from '../packages/PackageBrowser.jsx'
 import { formatCurrency } from '../../utils/formatCurrency.js'
-import { departments } from '../../data/departments.js'
+import { usePublicDepartments } from '../../hooks/usePublicDepartments.js'
+import { toDepartmentView } from '../../utils/departmentView.js'
+import DepartmentImage from './DepartmentImage.jsx'
 import CodiviaLogo from '../ui/CodiviaLogo.jsx'
 import { useCheckout } from '../../features/payment/index.js'
 
 export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user, onSignOut, isSigningOut = false }) {
-  const dept = departments.find((d) => d.id === deptId) || departments[0]
-  const trialCases = getDepartmentCases(dept.id, dept.name)
+  const { departments: apiDepartments, isLoading: isLoadingDepartments } = usePublicDepartments()
+  const departments = useMemo(() => apiDepartments.map(toDepartmentView), [apiDepartments])
+  const dept =
+    departments.find((d) => d.id === deptId) ||
+    toDepartmentView({ key: deptId, name: isLoadingDepartments ? 'Loading…' : deptId })
+  const trialCases = getDepartmentCases(dept.detailId, dept.name)
 
   const [activeCaseIndex, setActiveCaseIndex] = useState(0)
   const [userIcd, setUserIcd] = useState('')
@@ -237,11 +243,10 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
                 {/* Radiant Backdrop Aura */}
                 <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-accent/25 to-amber-300/30 blur-3xl opacity-80" />
                 <div className="relative z-10 w-full h-full flex items-center justify-center p-4">
-                  <img
-                    src={`/departments/${dept.id}.png`}
-                    alt={dept.name}
-                    className="max-h-full max-w-full object-contain drop-shadow-2xl animate-float"
-                    draggable="false"
+                  <DepartmentImage
+                    key={dept.id}
+                    dept={dept}
+                    className="h-full w-full rounded-[2rem] object-cover shadow-2xl animate-float"
                   />
                 </div>
               </div>
@@ -501,7 +506,7 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
             </p>
           </div>
 
-          <PackageBrowser onBuy={handleBuyPack} />
+          <PackageBrowser initialDeptId={dept.id} onBuy={handleBuyPack} />
         </div>
       </section>
 
@@ -535,7 +540,7 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
               }}
               className="text-xs font-mono font-bold text-slate-300 hover:text-white flex items-center gap-1.5 transition-colors self-start sm:self-auto cursor-pointer"
             >
-              <span>View All 22 Specialties</span>
+              <span>View All {departments.length} Specialties</span>
               <span>→</span>
             </button>
           </div>

@@ -3,11 +3,11 @@ const Department = require('../models/Department');
 const ApiError = require('../utils/ApiError');
 const ERROR_CODES = require('../constants/errorCodes');
 const { PACKAGE_STATUS, DEFAULT_CURRENCY } = require('../constants/packageConstants');
-const { countChartsByDeptLevel, chartsFor, blockCount, listBlocksForUser, normalizeLevel } = require('./chartBlockService');
+const { countChartsByDept, countChartsByDeptLevel, chartsFor, blockCount, listBlocksForUser, normalizeLevel } = require('./chartBlockService');
 
 const PUBLIC_FIELDS =
   'name badge dept chartCount level price mrp description highlightNote features accessDays ctaLabel footnote featured';
-const DEPARTMENT_FIELDS = 'name icon group order isActive';
+const DEPARTMENT_FIELDS = 'name description icon image group order isActive';
 const CHEAPEST_FIRST = { price: 1, _id: 1 };
 
 const activeFilter = (extra = {}) => ({ status: PACKAGE_STATUS.ACTIVE, deletedAt: null, ...extra });
@@ -21,12 +21,26 @@ const calculateDiscountPercent = (price, mrp) => {
 const toLevelLabel = (level) =>
   level ? level.replace(/[_-]+/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase()) : '';
 
+// null when no image was uploaded, so clients fall back to the icon.
+const toImageDTO = (image) =>
+  image?.url
+    ? {
+        key: image.key || '',
+        url: image.url,
+        name: image.name || '',
+        size: image.size ?? 0,
+        mimeType: image.mimeType || '',
+      }
+    : null;
+
 const toDepartmentDTO = (department) =>
   department
     ? {
         id: department._id,
         name: department.name || '',
+        description: department.description || '',
         icon: department.icon || '',
+        image: toImageDTO(department.image),
         group: department.group || '',
       }
     : null;
@@ -116,6 +130,23 @@ const listDepartmentsWithPackages = async () => {
   return { results, totalResults: results.length, currency: DEFAULT_CURRENCY };
 };
 
+// Every active department that has charts, whether or not it has packages.
+const listPublicDepartments = async () => {
+  const departments = await Department.find({ isActive: { $ne: false } }, DEPARTMENT_FIELDS)
+    .sort({ order: 1, _id: 1 })
+    .lean();
+  const chartCounts = await countChartsByDept(departments.map((department) => department._id));
+
+  const results = departments
+    .map((department) => {
+      const { id, ...rest } = toDepartmentDTO(department);
+      return { key: id, ...rest, chartCount: chartCounts.get(department._id) || 0 };
+    })
+    .filter((department) => department.chartCount > 0);
+
+  return { results, totalResults: results.length };
+};
+
 const getDepartmentPackages = async (deptId) => {
   const department = await Department.findById(deptId, DEPARTMENT_FIELDS).lean();
   if (!department) throw ApiError.notFound('Department not found', ERROR_CODES.DEPARTMENT_NOT_FOUND);
@@ -132,6 +163,7 @@ const getDepartmentPackages = async (deptId) => {
 module.exports = {
   listActivePackages,
   listDepartmentsWithPackages,
+  listPublicDepartments,
   getDepartmentPackages,
   getPackageBlocks,
 };

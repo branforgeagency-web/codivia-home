@@ -145,6 +145,17 @@ body {
   transition: all 0.5s cubic-bezier(0.645, 0.045, 0.355, 1);
 }
 
+/* Uploaded department photos fill the image area instead of letterboxing. */
+.dept-uicard .profile-pic .dept-img.dept-photo {
+  object-fit: cover;
+  border-radius: 22px;
+  filter: none;
+}
+
+.dept-uicard:hover .profile-pic .dept-img.dept-photo {
+  border-radius: 50%;
+}
+
 .dept-uicard .profile-pic .dept-title-front {
   font-size: 1.28rem;
   font-weight: 900;

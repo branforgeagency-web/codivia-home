@@ -7,6 +7,8 @@ const departmentSchema = new mongoose.Schema(
     name: String,
     group: String,
     icon: String,
+    description: String,
+    image: mongoose.Schema.Types.Mixed,
     order: Number,
     isActive: Boolean,
   },

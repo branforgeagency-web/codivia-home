@@ -1,47 +1,48 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import SectionHeading from '../ui/SectionHeading.jsx'
-import { departments } from '../../data/departments.js'
+import { usePublicDepartments } from '../../hooks/usePublicDepartments.js'
+import { toDepartmentView, toTitle } from '../../utils/departmentView.js'
+import DepartmentImage from '../department/DepartmentImage.jsx'
 
 /**
- * 22 Clinical Departments Full-Width Horizontal Carousel (50px Inset with Nav Arrows)
+ * Clinical departments full-width horizontal carousel, loaded from the public departments API.
  */
 export default function DepartmentsMatrix({ onTrySandbox, onOpenDepartmentPage }) {
-  const [selectedDept, setSelectedDept] = useState(departments[0])
+  const { departments: apiDepartments, isLoading, isError, reload } = usePublicDepartments()
+  const departments = useMemo(() => apiDepartments.map(toDepartmentView), [apiDepartments])
+
+  const [selectedId, setSelectedId] = useState(null)
   const [activeCategory, setActiveCategory] = useState('all')
   const carouselRef = useRef(null)
   const [canScrollLeft, setCanScrollLeft] = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(true)
 
-  const categories = [
-    { id: 'all', label: 'All 22 Departments', count: 22 },
-    {
-      id: 'surgical',
-      label: 'Surgical & Procedural',
-      count: 6,
-      depts: ['general-surgery', 'orthopedics', 'urology', 'ent', 'ophthalmology', 'obgyn'],
-    },
-    {
-      id: 'acute',
-      label: 'Critical & Inpatient',
-      count: 7,
-      depts: ['emergency', 'cardiology', 'neurology', 'pulmonology', 'nephrology', 'anesthesiology', 'infectious-disease'],
-    },
-    {
-      id: 'medicine',
-      label: 'Diagnostic & Outpatient',
-      count: 9,
-      depts: ['radiology', 'oncology', 'gastroenterology', 'endocrinology', 'dermatology', 'pediatrics', 'psych', 'pmr', 'ambulatory'],
-    },
-  ]
+  const categories = useMemo(() => {
+    const groups = [...new Set(departments.map((d) => d.group))]
+    return [
+      { id: 'all', label: `All ${departments.length} Departments`, count: departments.length },
+      ...groups.map((group) => ({
+        id: group,
+        label: toTitle(group),
+        count: departments.filter((d) => d.group === group).length,
+      })),
+    ]
+  }, [departments])
 
   const filteredDepts =
-    activeCategory === 'all'
-      ? departments
-      : departments.filter((d) => {
-          const cat = categories.find((c) => c.id === activeCategory)
-          return cat?.depts?.includes(d.id)
-        })
+    activeCategory === 'all' ? departments : departments.filter((d) => d.group === activeCategory)
+
+  const selectedDept = departments.find((d) => d.id === selectedId) || filteredDepts[0] || null
+  const setSelectedDept = (dept) => setSelectedId(dept.id)
+
+  const openDepartment = (dept) => {
+    if (onOpenDepartmentPage) {
+      onOpenDepartmentPage(dept.id)
+    } else {
+      window.location.hash = `#/department/${dept.id}`
+    }
+  }
 
   // Check scroll boundary to update arrow button states
   const checkScrollBounds = () => {
@@ -61,7 +62,7 @@ export default function DepartmentsMatrix({ onTrySandbox, onOpenDepartmentPage }
       el.removeEventListener('scroll', checkScrollBounds)
       window.removeEventListener('resize', checkScrollBounds)
     }
-  }, [filteredDepts])
+  }, [filteredDepts.length, activeCategory])
 
   // Smooth Scroll Left / Right
   const scroll = (direction) => {
@@ -77,10 +78,7 @@ export default function DepartmentsMatrix({ onTrySandbox, onOpenDepartmentPage }
     if (carouselRef.current) {
       carouselRef.current.scrollTo({ left: 0, behavior: 'smooth' })
     }
-    const matches =
-      cat.id === 'all'
-        ? departments
-        : departments.filter((d) => cat.depts?.includes(d.id))
+    const matches = cat.id === 'all' ? departments : departments.filter((d) => d.group === cat.id)
     if (matches.length > 0) {
       setSelectedDept(matches[0])
     }
@@ -110,8 +108,8 @@ export default function DepartmentsMatrix({ onTrySandbox, onOpenDepartmentPage }
           <SectionHeading
             dark={false}
             eyebrow="Specialty matrix"
-            title="22 departments. Every code set that matters."
-            description="Swipe through all 22 specialty departments — explore 3D clinical models, practice chart volumes, and real-time code suites."
+            title={`${departments.length || 'All'} departments. Every code set that matters.`}
+            description="Swipe through every specialty department — explore 3D clinical models, practice chart volumes, and real-time code suites."
           />
         </div>
 
@@ -228,7 +226,22 @@ export default function DepartmentsMatrix({ onTrySandbox, onOpenDepartmentPage }
           className="flex gap-5 overflow-x-auto no-scrollbar scroll-smooth py-5 px-1 cursor-grab active:cursor-grabbing select-none rounded-3xl"
           style={{ scrollSnapType: 'x mandatory' }}
         >
-          {filteredDepts.map((dept) => {
+          {isLoading &&
+            Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="h-[420px] w-[300px] shrink-0 rounded-[32px] bg-charcoal/[0.06] animate-pulse" />
+            ))}
+          {isError && (
+            <p className="py-10 text-sm text-charcoal/60">
+              Couldn't load departments.{' '}
+              <button type="button" onClick={reload} className="font-bold text-accent hover:underline cursor-pointer">
+                Retry
+              </button>
+            </p>
+          )}
+          {!isLoading && !isError && departments.length === 0 && (
+            <p className="py-10 text-sm text-charcoal/60">No departments available yet.</p>
+          )}
+          {!isLoading && filteredDepts.map((dept) => {
             const isSelected = selectedDept?.id === dept.id
 
             return (
@@ -261,13 +274,7 @@ export default function DepartmentsMatrix({ onTrySandbox, onOpenDepartmentPage }
                   {/* Glowing Ambient Halo behind the 3D Model */}
                   <div className="pointer-events-none absolute top-12 h-36 w-36 rounded-full bg-accent/15 blur-2xl" />
 
-                  <img
-                    src={`/departments/${dept.id}.png`}
-                    alt={dept.name}
-                    className="dept-img relative z-1"
-                    loading="lazy"
-                    draggable="false"
-                  />
+                  <DepartmentImage dept={dept} className="dept-img dept-photo relative z-1" />
                   <h3 className="dept-title-front">
                     {dept.name}
                   </h3>
@@ -336,11 +343,7 @@ export default function DepartmentsMatrix({ onTrySandbox, onOpenDepartmentPage }
                       <button
                         onClick={(e) => {
                           e.stopPropagation()
-                          if (onOpenDepartmentPage) {
-                            onOpenDepartmentPage(dept.id)
-                          } else {
-                            window.location.hash = `#/department/${dept.id}`
-                          }
+                          openDepartment(dept)
                         }}
                         className="group/btn relative overflow-hidden bg-gradient-to-r from-[#FF6B00] via-[#FF8A33] to-[#FF5500] hover:brightness-110 text-white font-black text-xs sm:text-sm px-4.5 sm:px-5 py-2 sm:py-2.5 rounded-full shadow-[0_4px_18px_rgba(242,103,34,0.4)] hover:shadow-[0_6px_25px_rgba(242,103,34,0.6)] hover:scale-105 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer border border-white/25"
                       >
@@ -378,11 +381,7 @@ export default function DepartmentsMatrix({ onTrySandbox, onOpenDepartmentPage }
                 {/* Left Thumbnail & Title */}
                 <div className="lg:col-span-4 flex items-center gap-4">
                   <div className="relative h-20 w-20 shrink-0 rounded-2xl border border-accent/25 bg-white p-2 shadow-md">
-                    <img
-                      src={`/departments/${selectedDept.id}.png`}
-                      alt={selectedDept.name}
-                      className="h-full w-full object-contain"
-                    />
+                    <DepartmentImage key={selectedDept.id} dept={selectedDept} className="h-full w-full object-cover rounded-xl" />
                     <span className="absolute -top-2 -right-2 rounded-full bg-accent px-2 py-0.5 text-[10px] font-mono font-bold text-white shadow-xs">
                       #{selectedDept.index}
                     </span>
@@ -437,11 +436,7 @@ export default function DepartmentsMatrix({ onTrySandbox, onOpenDepartmentPage }
                 <div className="lg:col-span-3 flex flex-col sm:flex-row lg:flex-col justify-end gap-2">
                   <button
                     onClick={() => {
-                      if (onOpenDepartmentPage) {
-                        onOpenDepartmentPage(selectedDept.id)
-                      } else {
-                        window.location.hash = `#/department/${selectedDept.id}`
-                      }
+                      openDepartment(selectedDept)
                     }}
                     className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-accent px-5 py-3 text-xs font-bold uppercase tracking-wider text-white shadow-lg shadow-accent/25 hover:bg-accent-bright transition-all cursor-pointer"
                   >
