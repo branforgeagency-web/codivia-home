@@ -19,6 +19,7 @@ const {
   toPublicStatus,
 } = require('../constants/paymentConstants');
 const gateway = require('./razorpayGateway');
+const { resolvePurchasableBlock } = require('./chartBlockService');
 const { randomToken, sha256Hex } = require('../utils/cryptoUtils');
 
 const MS_PER_SECOND = 1000;
@@ -34,7 +35,8 @@ const toSubunits = (amount) => Math.round(Number(amount) * GATEWAY_LIMITS.CURREN
 const fromSubunits = (subunits) => Number(subunits) / GATEWAY_LIMITS.CURRENCY_SUBUNIT_FACTOR;
 const expectedSubunits = (payment) => payment.amountSubunits ?? toSubunits(payment.amount);
 
-const buildOpenOrderKey = (userId, packageId) => `${userId}:${packageId}`;
+// One open order per user + package + chart block.
+const buildOpenOrderKey = (userId, packageId, chartStart) => `${userId}:${packageId}:${chartStart}`;
 
 const buildReceipt = () =>
   `${env.payment.receiptPrefix}_${Date.now().toString(36)}${randomToken(6)}`.slice(0, GATEWAY_LIMITS.RECEIPT_MAX_LENGTH);
@@ -50,7 +52,7 @@ const clip = (value) =>
 const reload = (payment) => Payment.findById(payment._id);
 
 const alreadyPurchasedError = () =>
-  ApiError.conflict('You already own this package. It is available in your workspace.', ERROR_CODES.ALREADY_PURCHASED);
+  ApiError.conflict('You already own these charts. They are available in your workspace.', ERROR_CODES.ALREADY_PURCHASED);
 
 const paymentInProgressError = () =>
   ApiError.conflict(
@@ -60,6 +62,12 @@ const paymentInProgressError = () =>
 
 /* --------------------------------------------------------------------- DTOs */
 
+const toChartRange = (snapshot) => ({
+  level: snapshot?.level || null,
+  chartStart: snapshot?.chartStart ?? null,
+  chartEnd: snapshot?.chartEnd ?? null,
+});
+
 const toPaymentDTO = (payment) => {
   const isPaid = payment.status === PAYMENT_STATUS.PAID;
   return {
@@ -68,6 +76,7 @@ const toPaymentDTO = (payment) => {
     paid: isPaid,
     packageId: payment.package ? payment.package.toString() : null,
     packageName: payment.packageSnapshot?.name || null,
+    ...toChartRange(payment.packageSnapshot),
     amount: fromSubunits(expectedSubunits(payment)),
     currency: payment.currency,
     paymentId: isPaid ? payment.paymentId : null,
@@ -81,7 +90,13 @@ const toPaymentDTO = (payment) => {
 };
 
 const describePurchase = (snapshot) =>
-  [snapshot?.name, snapshot?.chartCount ? `${snapshot.chartCount} practice charts` : null].filter(Boolean).join(' · ');
+  [
+    snapshot?.name,
+    snapshot?.chartStart ? `Charts ${snapshot.chartStart}–${snapshot.chartEnd}` : null,
+    snapshot?.chartCount ? `${snapshot.chartCount} practice charts` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
 const toCheckoutDTO = (payment, user) => {
   const secondsLeft = payment.expiresAt
@@ -111,6 +126,7 @@ const toPurchaseDTO = (payment, now = Date.now()) => ({
   packageName: payment.packageSnapshot?.name || null,
   dept: payment.packageSnapshot?.dept || null,
   chartCount: payment.packageSnapshot?.chartCount ?? null,
+  ...toChartRange(payment.packageSnapshot),
   amount: fromSubunits(expectedSubunits(payment)),
   currency: payment.currency,
   paidAt: payment.paidAt,
@@ -124,9 +140,6 @@ const activeAccessFilter = () => ({
   status: PAYMENT_STATUS.PAID,
   $or: [{ accessExpiresAt: null }, { accessExpiresAt: { $gt: new Date() } }],
 });
-
-const hasActivePurchase = async (userId, packageId) =>
-  Boolean(await Payment.exists({ user: userId, package: packageId, ...activeAccessFilter() }));
 
 const hasAnyActivePurchase = async (userId) => Boolean(await Payment.exists({ user: userId, ...activeAccessFilter() }));
 
@@ -362,7 +375,7 @@ const resolveExistingOpenOrder = async (existing, amountSubunits) => {
   return null;
 };
 
-const createGatewayOrder = async ({ user, pkg, amountSubunits, openOrderKey }) => {
+const createGatewayOrder = async ({ user, pkg, block, amountSubunits, openOrderKey }) => {
   const currency = env.payment.currency;
   const receipt = buildReceipt();
 
@@ -373,6 +386,7 @@ const createGatewayOrder = async ({ user, pkg, amountSubunits, openOrderKey }) =
     notes: {
       userId: user._id.toString(),
       packageId: pkg._id.toString(),
+      chartRange: `${pkg.dept}:${block.level}:${block.start}-${block.end}`,
       purpose: PAYMENT_PURPOSE.PACKAGE_PURCHASE,
     },
   });
@@ -396,6 +410,9 @@ const createGatewayOrder = async ({ user, pkg, amountSubunits, openOrderKey }) =
         name: pkg.name,
         dept: pkg.dept,
         chartCount: pkg.chartCount,
+        level: block.level,
+        chartStart: block.start,
+        chartEnd: block.end,
         accessDays: pkg.accessDays,
         price: pkg.price,
       },
@@ -423,31 +440,31 @@ const createGatewayOrder = async ({ user, pkg, amountSubunits, openOrderKey }) =
 // the unique openOrderKey index remains the guarantee; this only avoids creating unused gateway orders.
 const inFlightCheckouts = new Map();
 
-const createCheckoutOrder = ({ user, packageId }) => {
-  const key = buildOpenOrderKey(user._id, packageId);
+const createCheckoutOrder = ({ user, packageId, chartStart }) => {
+  const key = buildOpenOrderKey(user._id, packageId, chartStart);
   if (!inFlightCheckouts.has(key)) {
     inFlightCheckouts.set(
       key,
-      prepareCheckoutOrder({ user, packageId }).finally(() => inFlightCheckouts.delete(key))
+      prepareCheckoutOrder({ user, packageId, chartStart }).finally(() => inFlightCheckouts.delete(key))
     );
   }
   return inFlightCheckouts.get(key);
 };
 
-const prepareCheckoutOrder = async ({ user, packageId }) => {
+const prepareCheckoutOrder = async ({ user, packageId, chartStart }) => {
   gateway.assertConfigured();
 
   const { pkg, amountSubunits } = await loadPurchasablePackage(packageId);
-  if (await hasActivePurchase(user._id, pkg._id)) throw alreadyPurchasedError();
+  const block = await resolvePurchasableBlock({ userId: user._id, pkg, chartStart });
 
-  const openOrderKey = buildOpenOrderKey(user._id, pkg._id);
+  const openOrderKey = buildOpenOrderKey(user._id, pkg._id, block.start);
   const existing = await Payment.findOne({ openOrderKey });
   if (existing) {
     const reusable = await resolveExistingOpenOrder(existing, amountSubunits);
     if (reusable) return toCheckoutDTO(reusable, user);
   }
 
-  const payment = await createGatewayOrder({ user, pkg, amountSubunits, openOrderKey });
+  const payment = await createGatewayOrder({ user, pkg, block, amountSubunits, openOrderKey });
   return toCheckoutDTO(payment, user);
 };
 

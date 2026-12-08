@@ -3,6 +3,8 @@ import { useDispatch, useSelector } from 'react-redux'
 import { useAuth } from '../../../context/AuthContext.jsx'
 import { startCheckout } from '../paymentThunks.js'
 import {
+  blockPickerClosed,
+  blockPickerOpened,
   selectActiveCheckoutPackageId,
   selectIsCheckoutBusy,
   selectOwnedPackageIds,
@@ -11,7 +13,8 @@ import {
 
 /**
  * Single entry point for buying a package from any screen.
- * `onRequireAuth` is called instead of starting checkout when nobody is signed in.
+ * `buy` opens the chart range picker; `buyBlock` starts payment for the chosen range.
+ * `onRequireAuth` is called instead when nobody is signed in.
  */
 export function useCheckout({ onRequireAuth } = {}) {
   const dispatch = useDispatch()
@@ -28,13 +31,23 @@ export function useCheckout({ onRequireAuth } = {}) {
         onRequireAuth?.(pkg)
         return
       }
-      dispatch(startCheckout({ pkg: { id: pkg.id, name: pkg.name }, userId: user.id }))
+      dispatch(blockPickerOpened({ id: pkg.id, name: pkg.name }))
     },
     [dispatch, isAuthenticated, user, onRequireAuth]
   )
 
+  const buyBlock = useCallback(
+    (pkg, chartStart) => {
+      if (!pkg?.id || !user) return
+      dispatch(blockPickerClosed())
+      dispatch(startCheckout({ pkg: { id: pkg.id, name: pkg.name }, chartStart, userId: user.id }))
+    },
+    [dispatch, user]
+  )
+
   return {
     buy,
+    buyBlock,
     isBusy,
     activePackageId,
     paymentsEnabled,

@@ -2,6 +2,8 @@ const { required, objectId, pattern, oneOf, maxLength } = require('./rules');
 const { GATEWAY_ID_PATTERNS, ATTEMPT_OUTCOME, GATEWAY_LIMITS } = require('../constants/paymentConstants');
 
 const trim = (value) => String(value).trim();
+const positiveInteger = (label) => (value) =>
+  Number.isInteger(Number(value)) && Number(value) >= 1 ? null : `${label} is invalid.`;
 const optionalText = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null);
 
 const orderIdField = {
@@ -13,6 +15,10 @@ const createOrderSchema = {
   packageId: {
     rules: [required('Package'), objectId('Package')],
     sanitize: trim,
+  },
+  chartStart: {
+    rules: [required('Chart range'), positiveInteger('Chart range')],
+    sanitize: Number,
   },
 };
 
@@ -30,6 +36,13 @@ const verifyPaymentSchema = {
 
 const orderParamsSchema = { orderId: orderIdField };
 
+const packageParamsSchema = {
+  packageId: {
+    rules: [required('Package'), objectId('Package')],
+    sanitize: trim,
+  },
+};
+
 const CLIENT_REPORTABLE_OUTCOMES = [ATTEMPT_OUTCOME.DISMISSED, ATTEMPT_OUTCOME.FAILED];
 
 const recordAttemptSchema = {
@@ -46,4 +59,4 @@ const recordAttemptSchema = {
   },
 };
 
-module.exports = { createOrderSchema, verifyPaymentSchema, orderParamsSchema, recordAttemptSchema };
+module.exports = { createOrderSchema, verifyPaymentSchema, orderParamsSchema, packageParamsSchema, recordAttemptSchema };

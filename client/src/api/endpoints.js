@@ -19,6 +19,7 @@ export const ENDPOINTS = Object.freeze({
     RECORD_ATTEMPT: (orderId) => `/payment/orders/${encodeURIComponent(orderId)}/attempts`,
     VERIFY: '/payment/verify',
     PURCHASES: '/payment/purchases',
+    PACKAGE_BLOCKS: (packageId) => `/payment/packages/${encodeURIComponent(packageId)}/blocks`,
   }),
 })
 

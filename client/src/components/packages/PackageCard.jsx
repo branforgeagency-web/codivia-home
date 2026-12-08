@@ -44,13 +44,17 @@ export default function PackageCard({
   const theme = themeFor(pkg.featured)
   const price = formatCurrency(pkg.price, currency)
   const hasDiscount = pkg.mrp !== null && pkg.mrp > pkg.price
+  // Packs are sold in full blocks of chartCount; none means there are not enough charts uploaded yet.
+  const hasCharts = (pkg.blockCount ?? 1) > 0
   const buttonLabel = isOwned
     ? 'Purchased ✓'
     : isProcessing
       ? 'Processing…'
       : isUnavailable
         ? 'Payments opening soon'
-        : `${pkg.ctaLabel || 'Buy pack'} • ${price}`
+        : !hasCharts
+          ? 'Charts coming soon'
+          : `${pkg.ctaLabel || 'Buy pack'} • ${price}`
 
   return (
     <motion.article
@@ -118,6 +122,13 @@ export default function PackageCard({
               {[pkg.highlightNote, pkg.accessDays ? `${pkg.accessDays}-day access` : null].filter(Boolean).join(' · ')}
             </span>
           )}
+          {pkg.availableCharts !== undefined && (
+            <span className={`block text-[10px] font-mono font-bold mt-1 uppercase tracking-widest ${theme.subtle}`}>
+              {hasCharts
+                ? `${pkg.availableCharts.toLocaleString(currency?.locale)} charts ready · ${pkg.blockCount} ${pkg.blockCount === 1 ? 'pack' : 'packs'}`
+                : 'More charts coming soon'}
+            </span>
+          )}
         </div>
 
         {pkg.features.length > 0 && (
@@ -139,7 +150,7 @@ export default function PackageCard({
             event.stopPropagation()
             onBuy?.(pkg, currency)
           }}
-          disabled={disabled || isProcessing || isOwned}
+          disabled={disabled || isProcessing || isOwned || !hasCharts}
           aria-busy={isProcessing}
           className={`w-full flex items-center justify-center gap-2 rounded-full px-4 py-3.5 leading-tight text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer hover:scale-[1.02] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100 ${theme.button}`}
         >

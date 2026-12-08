@@ -15,6 +15,7 @@ const initialCheckout = {
 
 const initialState = {
   enabled: null,
+  blockPicker: null,
   checkout: initialCheckout,
   purchases: { items: [], status: LOAD_STATUS.IDLE, error: null },
 }
@@ -25,6 +26,13 @@ const paymentSlice = createSlice({
   reducers: {
     paymentConfigLoaded(state, { payload }) {
       state.enabled = payload.enabled
+    },
+
+    blockPickerOpened(state, { payload }) {
+      state.blockPicker = { packageId: payload.id, packageName: payload.name }
+    },
+    blockPickerClosed(state) {
+      state.blockPicker = null
     },
 
     checkoutPreparing(state, { payload }) {
@@ -98,6 +106,8 @@ const paymentSlice = createSlice({
 
 export const {
   paymentConfigLoaded,
+  blockPickerOpened,
+  blockPickerClosed,
   checkoutPreparing,
   checkoutOrderReady,
   checkoutVerifying,
@@ -124,6 +134,7 @@ export const selectCheckoutStatus = (state) => selectCheckout(state).status
 export const selectIsCheckoutBusy = (state) => BUSY_CHECKOUT_STATUSES.includes(selectCheckoutStatus(state))
 export const selectActiveCheckoutPackageId = (state) =>
   selectIsCheckoutBusy(state) ? selectCheckout(state).packageId : null
+export const selectBlockPicker = (state) => selectPaymentState(state).blockPicker
 export const selectPaymentsEnabled = (state) => selectPaymentState(state).enabled
 export const selectPurchases = (state) => selectPaymentState(state).purchases.items
 

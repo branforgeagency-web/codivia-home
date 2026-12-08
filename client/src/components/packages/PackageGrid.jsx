@@ -25,7 +25,7 @@ export default function PackageGrid({
   onShowAll,
   className = '',
 }) {
-  const { activePackageId, isBusy, isOwned, paymentsEnabled } = useCheckout()
+  const { activePackageId, isBusy, paymentsEnabled } = useCheckout()
   const { packages, currency, department, isLoading, isError, isEmpty, error, reload } = usePackages({ deptId })
   const [selectedId, setSelectedId] = useState(null)
 
@@ -100,7 +100,6 @@ export default function PackageGrid({
           chartLabel={chartLabel}
           isSelected={selectedId === pkg.id}
           isProcessing={activePackageId === pkg.id}
-          isOwned={isOwned(pkg.id)}
           isUnavailable={paymentsEnabled === false}
           disabled={isBusy || paymentsEnabled === false}
           onSelect={(selected) => setSelectedId(selected.id)}

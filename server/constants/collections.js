@@ -3,6 +3,7 @@ const COLLECTIONS = Object.freeze({
   COUNTERS: 'counters',
   PACKAGES: 'packages',
   DEPARTMENTS: 'departments',
+  CHARTS: 'charts',
   REFRESH_TOKENS: 'home_refresh_tokens',
   PAYMENTS: 'home_payments',
   PAYMENT_WEBHOOK_EVENTS: 'home_payment_webhook_events',

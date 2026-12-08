@@ -3,6 +3,7 @@ const Department = require('../models/Department');
 const ApiError = require('../utils/ApiError');
 const ERROR_CODES = require('../constants/errorCodes');
 const { PACKAGE_STATUS, DEFAULT_CURRENCY } = require('../constants/packageConstants');
+const { countChartsByDeptLevel, chartsFor, blockCount, listBlocksForUser, normalizeLevel } = require('./chartBlockService');
 
 const PUBLIC_FIELDS =
   'name badge dept chartCount level price mrp description highlightNote features accessDays ctaLabel footnote featured';
@@ -30,7 +31,7 @@ const toDepartmentDTO = (department) =>
       }
     : null;
 
-const toPackageDTO = (pkg, departmentsById) => ({
+const toPackageDTO = (pkg, departmentsById, chartCounts) => ({
   id: pkg._id.toString(),
   name: pkg.name || '',
   badge: pkg.badge || '',
@@ -49,6 +50,9 @@ const toPackageDTO = (pkg, departmentsById) => ({
   ctaLabel: pkg.ctaLabel || '',
   footnote: pkg.footnote || '',
   featured: Boolean(pkg.featured),
+  // How many charts exist for this department + level, and how many full packs that makes.
+  availableCharts: chartsFor(chartCounts, pkg.dept, pkg.level),
+  blockCount: blockCount(chartsFor(chartCounts, pkg.dept, pkg.level), pkg.chartCount ?? 0),
 });
 
 const loadDepartmentsById = async (deptIds) => {
@@ -60,8 +64,31 @@ const loadDepartmentsById = async (deptIds) => {
 
 const findPackages = async (filter) => {
   const packages = await Package.find(activeFilter(filter), PUBLIC_FIELDS).sort(CHEAPEST_FIRST).lean();
-  const departmentsById = await loadDepartmentsById(packages.map((pkg) => pkg.dept));
-  return packages.map((pkg) => toPackageDTO(pkg, departmentsById));
+  const deptIds = packages.map((pkg) => pkg.dept);
+  const [departmentsById, chartCounts] = await Promise.all([loadDepartmentsById(deptIds), countChartsByDeptLevel(deptIds)]);
+  return packages.map((pkg) => toPackageDTO(pkg, departmentsById, chartCounts));
+};
+
+const getPackageBlocks = async ({ userId, packageId }) => {
+  const pkg = await Package.findOne(activeFilter({ _id: packageId }), 'name dept level chartCount accessDays price').lean();
+  if (!pkg) throw ApiError.notFound('This package is no longer available.', ERROR_CODES.PACKAGE_NOT_FOUND);
+
+  const { totalCharts, blocks } = await listBlocksForUser({ userId, pkg });
+  return {
+    package: {
+      id: pkg._id.toString(),
+      name: pkg.name || '',
+      dept: pkg.dept || '',
+      level: normalizeLevel(pkg.level),
+      levelLabel: toLevelLabel(normalizeLevel(pkg.level)),
+      chartCount: pkg.chartCount ?? 0,
+      accessDays: pkg.accessDays ?? 0,
+      price: pkg.price ?? 0,
+    },
+    totalCharts,
+    blocks,
+    currency: DEFAULT_CURRENCY,
+  };
 };
 
 const listActivePackages = async ({ dept } = {}) => {
@@ -106,4 +133,5 @@ module.exports = {
   listActivePackages,
   listDepartmentsWithPackages,
   getDepartmentPackages,
+  getPackageBlocks,
 };

@@ -7,6 +7,7 @@ const {
   createOrderSchema,
   verifyPaymentSchema,
   orderParamsSchema,
+  packageParamsSchema,
   recordAttemptSchema,
 } = require('../validators/paymentValidators');
 const { PAYMENT_ROUTE_PATHS } = require('../constants/paymentConstants');
@@ -31,5 +32,12 @@ router.post(
 );
 router.post('/verify', paymentVerifyLimiter, validate(verifyPaymentSchema), paymentController.verifyPayment);
 router.get('/purchases', paymentStatusLimiter, paymentController.listPurchases);
+// Chart blocks of a package (1–30, 31–60, ...) with what this student already holds.
+router.get(
+  '/packages/:packageId/blocks',
+  paymentStatusLimiter,
+  validate(packageParamsSchema, 'params'),
+  paymentController.getPackageBlocks
+);
 
 module.exports = router;
