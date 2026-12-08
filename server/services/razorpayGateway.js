@@ -43,6 +43,12 @@ const isTransientGatewayError = (error) => {
 const toApiError = (error, operation) => {
   if (error instanceof ApiError) return error;
   console.error(`[Razorpay] ${operation} failed:`, error?.statusCode || '', describeGatewayError(error));
+  if (Number(error?.statusCode) === 401) {
+    console.error(
+      '[Razorpay] Authentication failed: RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in server/.env are not a valid pair ' +
+        '(wrong/truncated secret, or a secret from a different key or mode). Regenerate them in the Dashboard and restart.'
+    );
+  }
   if (isTransientGatewayError(error)) {
     const wrapped = ApiError.serviceUnavailable(
       'The payment service is temporarily unreachable. Please try again in a moment.',
