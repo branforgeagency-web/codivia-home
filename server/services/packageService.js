@@ -5,7 +5,7 @@ const ERROR_CODES = require('../constants/errorCodes');
 const { PACKAGE_STATUS, DEFAULT_CURRENCY } = require('../constants/packageConstants');
 
 const PUBLIC_FIELDS =
-  'name badge dept chartCount price mrp description highlightNote features accessDays ctaLabel footnote featured';
+  'name badge dept chartCount level price mrp description highlightNote features accessDays ctaLabel footnote featured';
 const DEPARTMENT_FIELDS = 'name icon group order isActive';
 const CHEAPEST_FIRST = { price: 1, _id: 1 };
 
@@ -15,6 +15,10 @@ const calculateDiscountPercent = (price, mrp) => {
   if (!mrp || !price || mrp <= price) return 0;
   return Math.round(((mrp - price) / mrp) * 100);
 };
+
+// "beginner" -> "Beginner", "upper_intermediate" -> "Upper Intermediate"
+const toLevelLabel = (level) =>
+  level ? level.replace(/[_-]+/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase()) : '';
 
 const toDepartmentDTO = (department) =>
   department
@@ -33,6 +37,8 @@ const toPackageDTO = (pkg, departmentsById) => ({
   dept: pkg.dept || '',
   department: toDepartmentDTO(departmentsById.get(pkg.dept)),
   chartCount: pkg.chartCount ?? 0,
+  level: pkg.level || '',
+  levelLabel: toLevelLabel(pkg.level),
   price: pkg.price ?? 0,
   mrp: pkg.mrp && pkg.mrp > (pkg.price ?? 0) ? pkg.mrp : null,
   discountPercent: calculateDiscountPercent(pkg.price, pkg.mrp),

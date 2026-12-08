@@ -9,6 +9,7 @@ const packageSchema = new mongoose.Schema(
     badge: String,
     dept: String,
     chartCount: Number,
+    level: String,
     price: Number,
     mrp: Number,
     description: String,

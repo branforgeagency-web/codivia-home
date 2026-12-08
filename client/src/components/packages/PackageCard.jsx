@@ -81,10 +81,19 @@ export default function PackageCard({
               </span>
             )}
           </div>
-          {pkg.department?.name && (
-            <span className={`mt-1 block text-[10px] font-mono font-bold uppercase tracking-widest ${theme.subtle}`}>
-              {pkg.department.icon ? `${pkg.department.icon} ` : ''}{pkg.department.name}
-            </span>
+          {(pkg.department?.name || pkg.levelLabel) && (
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              {pkg.department?.name && (
+                <span className={`text-[10px] font-mono font-bold uppercase tracking-widest ${theme.subtle}`}>
+                  {pkg.department.icon ? `${pkg.department.icon} ` : ''}{pkg.department.name}
+                </span>
+              )}
+              {pkg.levelLabel && (
+                <span className="rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] font-mono font-black uppercase tracking-wider text-accent">
+                  {pkg.levelLabel}
+                </span>
+              )}
+            </div>
           )}
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-3xl sm:text-4xl font-black font-mono text-accent">{price}</span>
