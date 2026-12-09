@@ -144,13 +144,13 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
               <span>↓</span>
             </button>
 
-            <button
+            {/* <button
               onClick={() => scrollToSection('pricing-packs')}
               className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-accent via-accent-bright to-accent px-4 sm:px-5 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-md shadow-accent/25 hover:shadow-lg hover:shadow-accent/40 transition-all cursor-pointer"
             >
               <span>Get Full Access</span>
               <span>→</span>
-            </button>
+            </button> */}
           </div>
         </div>
       </header>
