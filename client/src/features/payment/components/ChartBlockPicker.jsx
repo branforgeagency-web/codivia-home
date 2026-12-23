@@ -58,25 +58,25 @@ function BlockOption({ block, isSelected, onSelect }) {
       aria-checked={isSelected}
       disabled={!isAvailable}
       onClick={() => onSelect(block)}
-      className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors cursor-pointer disabled:cursor-not-allowed ${
+      className={`flex w-full items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3 text-left transition cursor-pointer disabled:cursor-not-allowed ${
         isSelected
           ? 'border-accent bg-accent/10'
           : isAvailable
-            ? 'border-bone/10 hover:border-bone/35'
-            : 'border-bone/5 bg-bone/[0.02] opacity-60'
+            ? 'border-charcoal/10 hover:border-accent/50'
+            : 'border-charcoal/5 bg-charcoal/[0.03] opacity-70'
       }`}
     >
       <span>
-        <span className="block text-sm font-semibold text-bone">
+        <span className="block text-sm font-black text-charcoal">
           Charts {block.start}–{block.end}
         </span>
-        <span className="block text-[10px] font-mono uppercase tracking-wider text-bone/40">Pack {block.block}</span>
+        <span className="block text-[10px] font-mono uppercase tracking-wider text-charcoal/50">Pack {block.block}</span>
       </span>
       {note ? (
-        <span className="text-right text-[10px] font-mono uppercase tracking-wider text-emerald-300">{note}</span>
+        <span className="text-right text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-600">{note}</span>
       ) : (
         <span
-          className={`h-4 w-4 shrink-0 rounded-full border-2 ${isSelected ? 'border-accent bg-accent' : 'border-bone/30'}`}
+          className={`h-4 w-4 shrink-0 rounded-full border-2 ${isSelected ? 'border-accent bg-accent' : 'border-charcoal/30'}`}
           aria-hidden="true"
         />
       )}
@@ -104,7 +104,7 @@ function PickerBody({ packageId, packageName, onClose }) {
     return (
       <div className="flex flex-col items-center py-10">
         <span className="h-10 w-10 rounded-full border-4 border-accent/20 border-t-accent animate-spin" aria-hidden="true" />
-        <p className="mt-4 text-sm text-bone/55">Checking available charts…</p>
+        <p className="mt-4 text-xs text-charcoal/60">Checking available charts…</p>
       </div>
     )
   }
@@ -112,12 +112,12 @@ function PickerBody({ packageId, packageName, onClose }) {
   if (error) {
     return (
       <div className="py-6 text-center">
-        <p className="text-base font-semibold text-bone">Couldn't load chart ranges</p>
-        <p className="mt-1 text-sm text-bone/55">{error.message}</p>
+        <p className="text-sm font-bold text-charcoal">Couldn't load chart ranges</p>
+        <p className="mt-1 text-xs text-charcoal/60">{error.message}</p>
         <button
           type="button"
           onClick={reload}
-          className="mt-5 rounded-full bg-bone px-5 py-2.5 text-sm font-semibold text-charcoal transition-colors hover:bg-accent cursor-pointer"
+          className="mt-5 rounded-full bg-charcoal px-5 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-black cursor-pointer"
         >
           Try again
         </button>
@@ -128,8 +128,8 @@ function PickerBody({ packageId, packageName, onClose }) {
   if (!blocks.length) {
     return (
       <div className="py-6 text-center">
-        <p className="text-base font-semibold text-bone">Charts coming soon</p>
-        <p className="mt-1 text-sm text-bone/55">
+        <p className="text-sm font-bold text-charcoal">Charts coming soon</p>
+        <p className="mt-1 text-xs text-charcoal/60">
           This pack needs {pkg?.chartCount} charts, and {data?.totalCharts ?? 0} are ready right now. Please check back soon.
         </p>
       </div>
@@ -138,12 +138,12 @@ function PickerBody({ packageId, packageName, onClose }) {
 
   return (
     <>
-      <p className="text-sm text-bone/55">
+      <p className="text-xs text-charcoal/60">
         {data.totalCharts} {pkg.levelLabel} charts ready · choose which {pkg.chartCount} to unlock
         {pkg.accessDays ? ` for ${pkg.accessDays} days` : ''}.
       </p>
 
-      <div role="radiogroup" aria-label="Chart range" data-lenis-prevent className="mt-5 max-h-72 space-y-2 overflow-y-auto pr-1">
+      <div role="radiogroup" aria-label="Chart range" className="mt-4 max-h-72 space-y-2 overflow-y-auto pr-1">
         {blocks.map((block) => (
           <BlockOption
             key={block.start}
@@ -155,7 +155,7 @@ function PickerBody({ packageId, packageName, onClose }) {
       </div>
 
       {!firstAvailable && (
-        <p className="mt-4 text-center text-sm text-emerald-300">You have unlocked every pack available right now.</p>
+        <p className="mt-4 text-center text-xs font-bold text-emerald-600">You have unlocked every pack available right now.</p>
       )}
 
       <button
@@ -165,7 +165,7 @@ function PickerBody({ packageId, packageName, onClose }) {
           buyBlock({ id: packageId, name: packageName }, selected.start)
           onClose()
         }}
-        className="mt-6 w-full rounded-full bg-accent px-4 py-4 text-sm font-semibold text-charcoal transition-colors hover:bg-bone disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        className="mt-6 w-full rounded-full bg-charcoal px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white shadow-md transition hover:bg-black disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
       >
         {selected
           ? `Unlock charts ${selected.start}–${selected.end} • ${formatCurrency(pkg.price, data.currency)}`
@@ -189,7 +189,7 @@ export default function ChartBlockPicker() {
       {isOpen && (
         <div
           key="chart-block-picker"
-          className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
           aria-labelledby="chart-block-picker-title"
@@ -200,21 +200,20 @@ export default function ChartBlockPicker() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             onClick={(event) => event.stopPropagation()}
-            className="relative w-full max-w-md rounded-[28px] border border-bone/10 bg-[#121110] p-7 text-bone shadow-[0_60px_120px_-30px_rgba(0,0,0,0.9)] sm:p-9"
+            className="relative w-full max-w-md rounded-3xl bg-white p-6 sm:p-8 border border-charcoal/15 shadow-2xl"
           >
             <button
               type="button"
               onClick={close}
               aria-label="Close"
-              className="absolute top-5 right-5 h-9 w-9 rounded-full border border-bone/15 flex items-center justify-center text-bone/70 transition hover:border-bone hover:text-bone cursor-pointer"
+              className="absolute top-4 right-4 h-8 w-8 rounded-full bg-charcoal/5 hover:bg-charcoal/10 flex items-center justify-center text-charcoal font-bold transition-colors cursor-pointer"
             >
               ✕
             </button>
-            <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-accent">Choose your charts</p>
-            <h2 id="chart-block-picker-title" className="mt-3 pr-10 text-2xl font-semibold tracking-tight text-bone">
+            <h2 id="chart-block-picker-title" className="pr-10 text-lg font-black text-charcoal">
               {picker.packageName || 'Choose your charts'}
             </h2>
-            <div className="mt-3">
+            <div className="mt-2">
               <PickerBody packageId={picker.packageId} packageName={picker.packageName} onClose={close} />
             </div>
           </motion.div>

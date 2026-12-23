@@ -1,37 +1,32 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { FaLock, FaTimes } from 'react-icons/fa'
 import CodiviaLogo from '../ui/CodiviaLogo.jsx'
-import { departments as staticDepartments } from '../../data/departments.js'
-import { usePublicDepartments } from '../../hooks/usePublicDepartments.js'
+import { departments } from '../../data/departments.js'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock.js'
 import { useEscapeKey } from '../../hooks/useEscapeKey.js'
+import MedicalCoderIllustration from './MedicalCoderIllustration.jsx'
 import AuthForm from './AuthForm.jsx'
 import { AUTH_MODE } from './authModes.js'
 
 const HEADINGS = {
   [AUTH_MODE.SIGN_IN]: {
-    lines: ['Welcome', 'back.'],
-    subtitle: 'Pick up where you left off — your charts, scores and auditor feedback are waiting.',
+    prefix: 'Clinical',
+    highlight: 'Sign In',
+    subtitle: 'Access your 13,200+ patient practice charts & hiring audit score',
   },
   [AUTH_MODE.SIGN_UP]: {
-    lines: ['Start coding', 'for free.'],
-    subtitle: 'Create your account to practise on real-format hospital charts, scored on every check.',
+    prefix: 'Coder',
+    highlight: 'Registration',
+    subtitle: 'Create your free account to unlock 13,200+ practice charts',
   },
 }
 
-const POINTS = [
-  ['13,200+', 'de-identified practice charts'],
-  ['22', 'clinical departments'],
-  ['Human', 'auditor review on every chart'],
-]
-
 function ModeTabs({ mode, onChange, disabled }) {
   return (
-    <div role="tablist" className="flex w-full items-center rounded-full border border-bone/10 bg-bone/[0.03] p-1">
+    <div role="tablist" className="max-w-xs w-full mx-auto p-1 rounded-full bg-charcoal/5 border border-charcoal/10 flex items-center">
       {[
-        { value: AUTH_MODE.SIGN_IN, label: 'Sign in' },
-        { value: AUTH_MODE.SIGN_UP, label: 'Create account' },
+        { value: AUTH_MODE.SIGN_IN, label: 'Sign In' },
+        { value: AUTH_MODE.SIGN_UP, label: 'Sign Up' },
       ].map((tab) => (
         <button
           key={tab.value}
@@ -40,8 +35,8 @@ function ModeTabs({ mode, onChange, disabled }) {
           aria-selected={mode === tab.value}
           disabled={disabled}
           onClick={() => onChange(tab.value)}
-          className={`flex-1 rounded-full px-3 py-2.5 text-sm transition-colors cursor-pointer disabled:cursor-not-allowed ${
-            mode === tab.value ? 'bg-bone font-semibold text-charcoal' : 'text-bone/60 hover:text-bone'
+          className={`flex-1 py-1.5 px-3 rounded-full text-xs font-bold transition-all cursor-pointer disabled:cursor-not-allowed ${
+            mode === tab.value ? 'bg-white text-accent shadow-xs font-extrabold' : 'text-charcoal/60 hover:text-charcoal'
           }`}
         >
           {tab.label}
@@ -53,13 +48,18 @@ function ModeTabs({ mode, onChange, disabled }) {
 
 function DepartmentGateNotice({ departmentName }) {
   return (
-    <div className="mb-6 flex items-center gap-3 rounded-2xl border border-accent/30 bg-accent/10 p-4">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-charcoal">
-        <FaLock className="h-3.5 w-3.5" />
+    <div className="mb-4 rounded-2xl bg-amber-500/10 border-2 border-amber-500/30 p-3 flex items-center gap-3">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white text-sm shadow-xs">
+        🔒
       </span>
-      <p className="text-sm text-bone/75">
-        Sign in or create an account to open <strong className="text-bone">{departmentName}</strong> practice charts.
-      </p>
+      <div className="text-xs">
+        <span className="font-mono font-bold uppercase text-amber-900 tracking-wider block text-[10px]">
+          Department Access Gate
+        </span>
+        <p className="text-charcoal/80 font-medium">
+          Sign in or create an account to unlock <strong>{departmentName}</strong> clinical practice charts.
+        </p>
+      </div>
     </div>
   )
 }
@@ -73,15 +73,8 @@ export default function AuthModal({
 }) {
   const [mode, setMode] = useState(initialMode)
   const [isBusy, setIsBusy] = useState(false)
-  const { departments: apiDepartments } = usePublicDepartments()
 
-  // pendingDeptId is the API key (e.g. ED_PRO); older links may still use the static ids.
-  const targetDepartmentName = useMemo(() => {
-    if (!pendingDeptId) return null
-    const fromApi = apiDepartments.find((dept) => dept.key === pendingDeptId)
-    const fromStatic = staticDepartments.find((dept) => dept.id === pendingDeptId)
-    return fromApi?.name || fromStatic?.name || null
-  }, [apiDepartments, pendingDeptId])
+  const targetDepartment = departments.find((dept) => dept.id === pendingDeptId)
   const heading = HEADINGS[mode]
 
   useEffect(() => {
@@ -106,80 +99,65 @@ export default function AuthModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={requestClose}
-            className="absolute inset-0 bg-black/80 backdrop-blur-md"
+            className="absolute inset-0 bg-black/75 backdrop-blur-md"
             aria-hidden="true"
           />
 
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label={heading.lines.join(" ")}
-            initial={{ opacity: 0, scale: 0.97, y: 16 }}
+            aria-labelledby="auth-modal-title"
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 16 }}
-            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 grid max-h-[calc(100dvh-1.5rem)] w-full max-w-[960px] overflow-hidden rounded-[28px] border border-bone/10 bg-[#121110] text-bone shadow-[0_60px_120px_-30px_rgba(0,0,0,0.9)] sm:max-h-[calc(100dvh-3rem)] md:grid-cols-[1fr_1.1fr]"
+            exit={{ opacity: 0, scale: 0.96, y: 12 }}
+            transition={{ type: 'spring', damping: 25, stiffness: 350 }}
+            className="relative z-10 flex w-full max-w-[880px] max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex-col overflow-hidden rounded-[24px] sm:rounded-[28px] border border-accent/25 bg-white text-charcoal shadow-[0_25px_60px_-15px_rgba(242,103,34,0.25)]"
           >
-            <button
-              type="button"
-              onClick={requestClose}
-              disabled={isBusy}
-              className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-bone/15 text-bone/70 transition hover:border-bone hover:text-bone disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-              aria-label="Close"
-            >
-              <FaTimes className="h-3.5 w-3.5" />
-            </button>
+            <header className="relative shrink-0 border-b border-charcoal/10 px-5 pt-5 pb-4 sm:px-10 sm:pt-7 sm:pb-5 flex flex-col items-center text-center">
+              <button
+                type="button"
+                onClick={requestClose}
+                disabled={isBusy}
+                className="absolute top-3 right-3 sm:top-4 sm:right-4 h-9 w-9 rounded-full bg-charcoal/5 hover:bg-accent/15 border border-charcoal/15 hover:border-accent/30 flex items-center justify-center text-charcoal hover:text-accent transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                aria-label="Close"
+              >
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
 
-            {/* Left: editorial panel */}
-            <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-bone/10 p-10 md:flex">
-              <div className="pointer-events-none absolute -bottom-32 -left-24 h-96 w-96 rounded-full bg-accent/25 blur-[110px]" aria-hidden="true" />
-              <div className="relative">
-                <CodiviaLogo variant="compact" theme="dark" height={28} showTagline={false} />
-              </div>
-              <div className="relative">
-                <AnimatePresence mode="wait">
-                  <motion.h2
-                    key={mode}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -12 }}
-                    transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                    className="text-[clamp(2.6rem,4.4vw,3.8rem)] font-semibold leading-[0.95] tracking-[-0.04em]"
-                  >
-                    {heading.lines[0]}
-                    <br />
-                    <span className="font-serif-display font-normal text-accent">{heading.lines[1]}</span>
-                  </motion.h2>
-                </AnimatePresence>
-                <p className="mt-5 max-w-xs text-bone/60">{heading.subtitle}</p>
-                <dl className="mt-10 space-y-4 border-t border-bone/10 pt-6">
-                  {POINTS.map(([value, label]) => (
-                    <div key={label} className="flex items-baseline gap-3">
-                      <dt className="font-mono text-sm text-accent">{value}</dt>
-                      <dd className="text-sm text-bone/55">{label}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            </aside>
+              <CodiviaLogo variant="full" theme="light" height={30} showTagline={false} />
+              <h2 id="auth-modal-title" className="mt-2 font-sans text-xl sm:text-3xl font-normal">
+                {heading.prefix} <span className="font-extrabold text-accent">{heading.highlight}</span>
+              </h2>
+              <p className="text-[11px] sm:text-xs font-mono text-charcoal/60 mt-1 mb-3 sm:mb-4">{heading.subtitle}</p>
 
-            {/* Right: form */}
-            <div data-lenis-prevent className="min-h-0 overflow-y-auto overscroll-contain p-6 pt-16 sm:p-10 sm:pt-16">
-              <div className="md:hidden">
-                <h2 className="text-4xl font-semibold leading-[0.95] tracking-[-0.04em]">
-                  {heading.lines[0]} <span className="font-serif-display font-normal text-accent">{heading.lines[1]}</span>
-                </h2>
-                <p className="mt-3 text-sm text-bone/60">{heading.subtitle}</p>
+              <ModeTabs mode={mode} onChange={setMode} disabled={isBusy} />
+            </header>
+
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-5 sm:px-10 sm:py-8">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-10 items-center">
+                <div className="hidden md:flex md:col-span-5 flex-col items-center justify-center md:border-r border-charcoal/10 md:pr-6">
+                  <MedicalCoderIllustration />
+                  <span className="mt-2 font-mono text-[11px] font-bold text-accent bg-accent/10 px-3 py-1 rounded-full border border-accent/25">
+                    ✦ Codivia Clinical Workstation
+                  </span>
+                </div>
+
+                <div className="md:col-span-7">
+                  {targetDepartment && <DepartmentGateNotice departmentName={targetDepartment.name} />}
+                  <AuthForm
+                    mode={mode}
+                    onModeChange={setMode}
+                    onAuthenticated={onAuthenticated}
+                    onPendingChange={setIsBusy}
+                  />
+                </div>
               </div>
 
-              <div className="mt-8 md:mt-0">
-                <ModeTabs mode={mode} onChange={setMode} disabled={isBusy} />
-              </div>
-
-              <div className="mt-8">
-                {targetDepartmentName && <DepartmentGateNotice departmentName={targetDepartmentName} />}
-                <AuthForm mode={mode} onModeChange={setMode} onAuthenticated={onAuthenticated} onPendingChange={setIsBusy} />
-              </div>
+              <p className="mt-6 sm:mt-8 pt-4 border-t border-charcoal/10 text-center text-[10px] font-mono text-charcoal/40">
+                © 2026 CODIVIA CLINICAL EHR • Practice-First Medical Coding Workstation
+              </p>
             </div>
           </motion.div>
         </div>

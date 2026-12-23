@@ -1,9 +1,9 @@
 import { usePackageDepartments } from '../../hooks/usePackageDepartments.js'
 
 const CHIP_BASE =
-  'shrink-0 inline-flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60'
-const CHIP_ACTIVE = 'bg-bone border-bone text-charcoal font-semibold'
-const CHIP_IDLE = 'border-bone/15 text-bone/70 hover:border-bone/40 hover:text-bone'
+  'shrink-0 inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-60'
+const CHIP_ACTIVE = 'bg-charcoal border-charcoal text-white shadow-md'
+const CHIP_IDLE = 'bg-white border-charcoal/15 text-charcoal/80 hover:border-accent/50 hover:text-charcoal'
 
 function Chip({ isActive, onClick, children, disabled }) {
   return (
@@ -27,7 +27,7 @@ export default function DepartmentFilter({ selectedDeptId, onSelect, disabled = 
     return (
       <div className="flex gap-2 overflow-hidden" aria-busy="true" aria-label="Loading departments">
         {Array.from({ length: 5 }, (_, index) => (
-          <span key={index} className="h-9 w-32 shrink-0 rounded-full bg-bone/10 animate-pulse" />
+          <span key={index} className="h-9 w-32 shrink-0 rounded-full bg-charcoal/10 animate-pulse" />
         ))}
       </div>
     )
@@ -35,7 +35,7 @@ export default function DepartmentFilter({ selectedDeptId, onSelect, disabled = 
 
   if (isError) {
     return (
-      <p className="text-sm text-bone/60">
+      <p className="text-xs text-charcoal/60">
         Couldn't load departments.{' '}
         <button type="button" onClick={reload} className="font-bold text-accent hover:underline cursor-pointer">
           Retry

@@ -1,32 +1,32 @@
 import { motion } from 'framer-motion'
 import { formatCurrency } from '../../utils/formatCurrency.js'
 
-// Dark cards to match the site; the featured pack gets the orange edge and glow.
 const themeFor = (featured) =>
   featured
     ? {
-        card: 'bg-[#1A1411] text-bone border border-accent/70 shadow-[0_30px_80px_-30px_rgba(242,103,34,0.55)] lg:-translate-y-2',
-        badge: 'bg-accent text-charcoal',
-        title: 'text-bone',
-        muted: 'text-bone/65',
-        subtle: 'text-bone/45',
+        card: 'bg-[#1E293B] text-white border-2 border-accent shadow-2xl shadow-accent/25 lg:-translate-y-2',
+        badge: 'bg-accent text-white shadow-accent/30',
+        title: 'text-white',
+        muted: 'text-slate-300',
+        subtle: 'text-slate-400',
         check: 'text-accent',
-        countBox: 'bg-accent/10 border-accent/40 text-bone',
-        countLabel: 'text-bone',
-        button: 'bg-accent text-charcoal hover:bg-bone',
-        divider: 'border-bone/10',
+        countBox:
+          'bg-gradient-to-r from-accent/25 via-accent/15 to-amber-400/20 border-accent text-white shadow-lg shadow-accent/25 ring-1 ring-accent/50',
+        countLabel: 'text-white',
+        button: 'bg-gradient-to-r from-accent via-accent-bright to-accent text-white hover:shadow-accent/40',
+        divider: 'border-white/10',
       }
     : {
-        card: 'bg-[#121110]/85 text-bone border border-bone/10 hover:border-bone/25 backdrop-blur',
-        badge: 'bg-bone text-charcoal',
-        title: 'text-bone',
-        muted: 'text-bone/60',
-        subtle: 'text-bone/40',
-        check: 'text-emerald-400',
-        countBox: 'bg-bone/[0.04] border-bone/10 text-bone',
-        countLabel: 'text-bone',
-        button: 'border border-bone/25 text-bone hover:bg-bone hover:text-charcoal',
-        divider: 'border-bone/10',
+        card: 'bg-white text-charcoal border border-charcoal/15 shadow-lg hover:border-accent/50 hover:shadow-xl',
+        badge: 'bg-charcoal text-white',
+        title: 'text-charcoal',
+        muted: 'text-charcoal/70',
+        subtle: 'text-charcoal/50',
+        check: 'text-emerald-600',
+        countBox: 'bg-gradient-to-r from-accent/15 via-accent/5 to-amber-500/15 border-accent/35 text-charcoal shadow-sm',
+        countLabel: 'text-charcoal',
+        button: 'bg-charcoal hover:bg-black text-white',
+        divider: 'border-charcoal/10',
       }
 
 export default function PackageCard({
@@ -63,13 +63,13 @@ export default function PackageCard({
       viewport={{ once: true }}
       onClick={() => onSelect?.(pkg)}
       aria-current={isSelected || undefined}
-      className={`relative flex flex-col justify-between rounded-[28px] p-6 sm:p-7 transition-all duration-300 cursor-pointer ${theme.card} ${
-        isSelected && !pkg.featured ? 'border-bone/40' : ''
+      className={`relative flex flex-col justify-between rounded-3xl p-6 sm:p-7 transition-all duration-300 cursor-pointer ${theme.card} ${
+        isSelected && !pkg.featured ? 'ring-2 ring-accent/60' : ''
       }`}
     >
       {pkg.badge && (
         <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
-          <span className={`whitespace-nowrap text-[10px] font-mono uppercase tracking-[0.2em] px-3.5 py-1 rounded-full ${theme.badge}`}>
+          <span className={`whitespace-nowrap text-[10px] font-mono font-black uppercase tracking-wider px-3.5 py-1 rounded-full shadow-md ${theme.badge}`}>
             {pkg.badge}
           </span>
         </div>
@@ -78,9 +78,9 @@ export default function PackageCard({
       <div>
         <div className="pt-2">
           <div className="flex items-start justify-between gap-2">
-            <h3 className={`text-xl sm:text-2xl font-semibold tracking-tight ${theme.title}`}>{pkg.name}</h3>
+            <h3 className={`text-lg sm:text-xl font-black tracking-tight ${theme.title}`}>{pkg.name}</h3>
             {pkg.discountPercent > 0 && (
-              <span className="shrink-0 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-mono text-emerald-300">
+              <span className="shrink-0 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-mono font-black text-emerald-500">
                 {pkg.discountPercent}% OFF
               </span>
             )}
@@ -93,14 +93,14 @@ export default function PackageCard({
                 </span>
               )}
               {pkg.levelLabel && (
-                <span className="rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-accent">
+                <span className="rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] font-mono font-black uppercase tracking-wider text-accent">
                   {pkg.levelLabel}
                 </span>
               )}
             </div>
           )}
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-4xl sm:text-5xl font-semibold tracking-tight text-bone">{price}</span>
+            <span className="text-3xl sm:text-4xl font-black font-mono text-accent">{price}</span>
             {hasDiscount && (
               <span className={`text-xs font-mono line-through ${theme.subtle}`}>{formatCurrency(pkg.mrp, currency)}</span>
             )}
@@ -108,12 +108,12 @@ export default function PackageCard({
           {pkg.description && <p className={`text-xs mt-2.5 leading-relaxed ${theme.muted}`}>{pkg.description}</p>}
         </div>
 
-        <div className={`mt-5 p-3.5 sm:p-4 rounded-2xl border text-center ${theme.countBox}`}>
+        <div className={`mt-5 p-3.5 sm:p-4 rounded-2xl border-2 text-center ${theme.countBox}`}>
           <div className="flex items-center justify-center gap-1.5 font-mono">
-            <span className="text-base sm:text-xl font-semibold text-accent tracking-tight">
+            <span className="text-base sm:text-xl font-black text-accent tracking-tight">
               {pkg.chartCount.toLocaleString(currency?.locale)}
             </span>
-            <span className={`text-xs sm:text-sm uppercase tracking-wider ${theme.countLabel}`}>
+            <span className={`text-xs sm:text-sm font-black uppercase tracking-wider ${theme.countLabel}`}>
               {chartLabel || 'Practice Charts'}
             </span>
           </div>
@@ -152,9 +152,9 @@ export default function PackageCard({
           }}
           disabled={disabled || isProcessing || isOwned || !hasCharts}
           aria-busy={isProcessing}
-          className={`w-full flex items-center justify-center gap-2 rounded-full px-4 py-3.5 leading-tight text-sm font-semibold transition-colors duration-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${theme.button}`}
+          className={`w-full flex items-center justify-center gap-2 rounded-full px-4 py-3.5 leading-tight text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer hover:scale-[1.02] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100 ${theme.button}`}
         >
-          {isProcessing && <span className="h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" />}
+          {isProcessing && <span className="h-3.5 w-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin" />}
           <span>{buttonLabel}</span>
         </button>
         {pkg.footnote && (

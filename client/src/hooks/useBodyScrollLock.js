@@ -1,5 +1,4 @@
 import { useEffect } from 'react'
-import { lockSmoothScroll, unlockSmoothScroll } from '../home/scroll.js'
 
 export function useBodyScrollLock(isLocked) {
   useEffect(() => {
@@ -10,12 +9,10 @@ export function useBodyScrollLock(isLocked) {
 
     document.body.style.overflow = 'hidden'
     if (scrollbarWidth > 0) document.body.style.paddingRight = `${scrollbarWidth}px`
-    lockSmoothScroll()
 
     return () => {
       document.body.style.overflow = overflow
       document.body.style.paddingRight = paddingRight
-      unlockSmoothScroll()
     }
   }, [isLocked])
 }

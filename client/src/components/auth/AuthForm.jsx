@@ -80,9 +80,9 @@ export default function AuthForm({ mode, onModeChange, onAuthenticated, onPendin
       {submitError && !hasFieldErrorsFromServer && (
         <div
           role="alert"
-          className="rounded-2xl border border-red-400/30 bg-red-500/10 p-3.5 flex items-center gap-2 text-sm text-red-300"
+          className="rounded-xl bg-red-500/10 border border-red-500/30 p-3 flex items-center gap-2 text-xs font-semibold text-red-600"
         >
-          <span className="h-2 w-2 rounded-full bg-red-400 shrink-0" />
+          <span className="h-2 w-2 rounded-full bg-red-500 shrink-0" />
           <span>{submitError.message}</span>
         </div>
       )}
@@ -156,14 +156,14 @@ export default function AuthForm({ mode, onModeChange, onAuthenticated, onPendin
                 type="checkbox"
                 checked={values.agreeTerms}
                 onChange={updateField('agreeTerms')}
-                className="h-4 w-4 mt-0.5 rounded accent-[#F26722] cursor-pointer"
+                className="h-4 w-4 mt-0.5 rounded border-charcoal/30 accent-[#FF6B00] cursor-pointer"
               />
-              <span className="text-sm text-bone/60">
+              <span className="text-xs font-medium text-charcoal/70">
                 I agree to the Practice-First Terms and HIPAA Simulated Data Agreement.
               </span>
             </label>
             {fieldErrors.agreeTerms && (
-              <p role="alert" className="mt-1 text-xs text-red-400">
+              <p role="alert" className="mt-1 text-[11px] font-semibold text-red-600">
                 {fieldErrors.agreeTerms}
               </p>
             )}
@@ -174,38 +174,39 @@ export default function AuthForm({ mode, onModeChange, onAuthenticated, onPendin
               type="checkbox"
               checked={values.rememberMe}
               onChange={updateField('rememberMe')}
-              className="h-4 w-4 rounded accent-[#F26722] cursor-pointer"
+              className="h-4 w-4 rounded border-charcoal/30 accent-[#FF6B00] cursor-pointer"
             />
-            <span className="text-sm text-bone/60">Keep me signed in</span>
+            <span className="text-xs font-medium text-charcoal/70">Keep me signed in</span>
           </label>
         )}
 
         <button
           type="submit"
           aria-busy={isPending}
-          className="group relative w-full rounded-full bg-accent py-4 text-sm font-semibold text-charcoal transition-colors duration-300 hover:bg-bone disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer flex items-center justify-center gap-2"
+          className="group relative w-full overflow-hidden rounded-2xl bg-gradient-to-r from-[#FF6B00] via-[#FF8A33] to-[#FF5500] hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-80 disabled:active:scale-100 text-white font-black text-sm py-3.5 sm:py-4 shadow-[0_8px_25px_rgba(242,103,34,0.38)] transition-all cursor-pointer flex items-center justify-center gap-2 border border-white/25"
         >
-                    {isPending ? (
+          <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/35 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-in-out pointer-events-none" />
+          {isPending ? (
             <>
-              <span className="h-4 w-4 rounded-full border-2 border-charcoal/30 border-t-charcoal animate-spin" />
-              <span>{isSignUp ? 'Creating your account…' : 'Signing in…'}</span>
+              <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+              <span>{isSignUp ? 'Creating Account...' : 'Signing In...'}</span>
             </>
           ) : (
             <span className="flex items-center gap-2 relative z-10">
-              <span>{isSignUp ? 'Create my account' : 'Sign in'}</span>
-              <span className="transition-transform group-hover:translate-x-1">→</span>
+              <span>{isSignUp ? 'Create Coder Account' : 'Sign In to Workspace'}</span>
+              <span className="font-bold transition-transform group-hover:translate-x-1">→</span>
             </span>
           )}
         </button>
       </fieldset>
 
-      <p className="text-center text-sm text-bone/50">
+      <p className="text-center text-xs text-charcoal/60">
         {isSignUp ? 'Already have an account? ' : "Don't have an account? "}
         <button
           type="button"
           disabled={isPending}
           onClick={() => onModeChange(isSignUp ? AUTH_MODE.SIGN_IN : AUTH_MODE.SIGN_UP)}
-          className="font-semibold text-accent hover:text-bone transition-colors cursor-pointer disabled:opacity-50"
+          className="font-bold text-accent hover:underline cursor-pointer disabled:opacity-50"
         >
           {isSignUp ? 'Sign In' : 'Create an account'}
         </button>
