@@ -1,17 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import AuthModal from './components/auth/AuthModal.jsx'
 import { AUTH_MODE } from './components/auth/authModes.js'
-import Navbar from './components/sections/Navbar.jsx'
-import NewHeroBanner from './components/sections/NewHeroBanner.jsx'
-import Hero from './components/sections/Hero.jsx'
-import StatCounter from './components/sections/StatCounter.jsx'
-import HowCodiviaWorks from './components/sections/HowCodiviaWorks.jsx'
-import DepartmentsMatrix from './components/sections/DepartmentsMatrix.jsx'
-import JourneyTimeline from './components/sections/JourneyTimeline.jsx'
-import CodingTeaser from './components/sections/CodingTeaser.jsx'
-import PricingGate from './components/sections/PricingGate.jsx'
-import TrustFAQ from './components/sections/TrustFAQ.jsx'
-import Footer from './components/sections/Footer.jsx'
+import HomePage from './home/HomePage.jsx'
+import { scrollToTarget } from './home/scroll.js'
 import DepartmentLandingPage from './components/department/DepartmentLandingPage.jsx'
 import { useAuth } from './context/AuthContext.jsx'
 import { useAsyncAction } from './hooks/useAsyncAction.js'
@@ -28,7 +19,6 @@ const navigateToHash = (hash) => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-const scrollToElement = (element) => element?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
 export default function App() {
   const { user, isAuthenticated, isInitializing, signOut } = useAuth()
@@ -63,14 +53,14 @@ export default function App() {
 
   const handleStartFree = useCallback(() => {
     if (isAuthenticated) {
-      scrollToElement(document.getElementById('demo'))
+      scrollToTarget('demo')
       return
     }
     openSignUp()
   }, [isAuthenticated, openSignUp])
 
   const handleSeeHowItWorks = useCallback(() => {
-    scrollToElement(document.getElementById('how-it-works') || document.getElementById('journey'))
+    scrollToTarget('how-it-works')
   }, [])
 
   const handleOpenDepartment = useCallback(
@@ -108,14 +98,17 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2]">
-      <Navbar
+    <>
+      <HomePage
         user={user}
         isAuthLoading={isInitializing}
+        isSigningOut={signOutAction.isPending}
         onStartFree={handleStartFree}
         onSignIn={openSignIn}
         onSignOut={signOutAction.run}
-        isSigningOut={signOutAction.isPending}
+        onSeeHowItWorks={handleSeeHowItWorks}
+        onOpenDepartment={handleOpenDepartment}
+        onBuy={handleBuyPackage}
       />
 
       <AuthModal
@@ -125,20 +118,6 @@ export default function App() {
         onAuthenticated={handleAuthenticated}
         pendingDeptId={pendingDeptId}
       />
-
-      <div id="hero-section">
-        <NewHeroBanner onStartFree={handleStartFree} onSeeHowItWorks={handleSeeHowItWorks} onSignIn={openSignIn} />
-      </div>
-
-      <HowCodiviaWorks />
-      <Hero onStartFree={handleStartFree} onSeeHowItWorks={handleSeeHowItWorks} />
-      <StatCounter />
-      <DepartmentsMatrix onOpenDepartmentPage={handleOpenDepartment} />
-      <JourneyTimeline />
-      <CodingTeaser onStartFree={handleStartFree} onSignIn={openSignIn} />
-      <PricingGate onBuy={handleBuyPackage} />
-      <TrustFAQ />
-      <Footer />
-    </div>
+    </>
   )
 }

@@ -1,13 +1,79 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { FaArrowLeft, FaArrowRight, FaCheck, FaExclamationTriangle, FaLock, FaTimes } from 'react-icons/fa'
 import { getDepartmentCases } from '../../data/departmentCases.js'
 import PackageBrowser from '../packages/PackageBrowser.jsx'
 import { formatCurrency } from '../../utils/formatCurrency.js'
 import { usePublicDepartments } from '../../hooks/usePublicDepartments.js'
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock.js'
 import { toDepartmentView } from '../../utils/departmentView.js'
-import DepartmentImage from './DepartmentImage.jsx'
+import { departmentIcon } from '../../utils/departmentIcon.js'
 import CodiviaLogo from '../ui/CodiviaLogo.jsx'
 import { useCheckout } from '../../features/payment/index.js'
+import SceneLayer from '../../home/SceneLayer.jsx'
+import CursorFollower from '../../home/CursorFollower.jsx'
+import { scrollToTarget, scrollToTop, startSmoothScroll } from '../../home/scroll.js'
+import { MaskLines, PillButton, Reveal, SceneSlot, SectionLabel } from '../../home/ui.jsx'
+import { DepartmentRow } from '../../home/sections/Departments.jsx'
+import '../../home/home.css'
+
+const hasValue = (value) => value && value !== '—'
+
+// Ring that fills as trial charts are solved.
+function ProgressRing({ value, total }) {
+  const ratio = total ? value / total : 0
+  const circumference = 2 * Math.PI * 26
+  return (
+    <div className="inline-flex items-center gap-4 rounded-full border border-bone/10 bg-bone/[0.03] py-2 pl-2 pr-6">
+      <div className="relative h-16 w-16">
+        <svg viewBox="0 0 60 60" className="h-full w-full -rotate-90" aria-hidden="true">
+          <circle cx="30" cy="30" r="26" fill="none" stroke="rgba(245,241,236,0.1)" strokeWidth="4" />
+          <motion.circle
+            cx="30"
+            cy="30"
+            r="26"
+            fill="none"
+            stroke="#F26722"
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            animate={{ strokeDashoffset: circumference * (1 - ratio) }}
+            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+          />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center font-mono text-xs text-bone">{Math.round(ratio * 100)}%</span>
+      </div>
+      <div>
+        <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-bone/45">Trial progress</p>
+        <p className="mt-1 text-sm font-semibold text-bone">
+          {value} of {total} solved
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function CodeField({ label, hint, value, onChange, placeholder, status }) {
+  const ring =
+    status === 'correct' ? 'border-emerald-400/60' : status === 'mismatch' ? 'border-amber-400/60' : 'border-bone/15 focus:border-accent'
+  return (
+    <label className="block">
+      <span className="flex items-baseline justify-between gap-3 font-mono text-[11px] uppercase tracking-[0.2em] text-bone/55">
+        {label}
+        {hint && <span className="normal-case tracking-normal text-bone/35">{hint}</span>}
+      </span>
+      <input
+        type="text"
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        spellCheck="false"
+        autoComplete="off"
+        className={`mt-2 w-full rounded-2xl border bg-bone/[0.04] px-5 py-3.5 font-mono text-base uppercase text-bone placeholder:normal-case placeholder:text-bone/25 transition-colors focus:bg-bone/[0.07] focus:outline-none ${ring}`}
+      />
+    </label>
+  )
+}
 
 export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user, onSignOut, isSigningOut = false }) {
   const { departments: apiDepartments, isLoading: isLoadingDepartments } = usePublicDepartments()
@@ -16,6 +82,7 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
     departments.find((d) => d.id === deptId) ||
     toDepartmentView({ key: deptId, name: isLoadingDepartments ? 'Loading…' : deptId })
   const trialCases = getDepartmentCases(dept.detailId, dept.name)
+  const DeptIcon = departmentIcon(dept)
 
   const [activeCaseIndex, setActiveCaseIndex] = useState(0)
   const [userIcd, setUserIcd] = useState('')
@@ -25,10 +92,28 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
   const [caseProgress, setCaseProgress] = useState({})
   const [showCheckoutModal, setShowCheckoutModal] = useState(false)
   const [checkoutPackage, setCheckoutPackage] = useState(null)
+  const [scrolled, setScrolled] = useState(false)
   const { isBusy: isCheckoutBusy, paymentsEnabled } = useCheckout()
   const paymentsUnavailable = paymentsEnabled === false
 
+  useBodyScrollLock(showCheckoutModal)
+  useEffect(() => startSmoothScroll(), [])
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
   const activeCase = trialCases[activeCaseIndex] || trialCases[0]
+
+  // A different department starts from the top with the first chart.
+  useEffect(() => {
+    setActiveCaseIndex(0)
+    setCaseProgress({})
+    scrollToTop()
+  }, [dept.id])
 
   // Reset inputs when switching cases
   useEffect(() => {
@@ -36,7 +121,6 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
     setUserCpt('')
     setUserHcpcs('')
     setValidationResult(null)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [dept.id, activeCaseIndex])
 
   // Sub-second validation logic
@@ -86,571 +170,471 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
     setShowCheckoutModal(true)
   }
 
-  const scrollToSection = (id) => {
-    const el = document.getElementById(id)
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
+  const goToAllSpecialties = () => {
+    if (onBack) onBack()
+    else window.location.hash = ''
+    // the home page mounts and starts its smooth scroll first
+    setTimeout(() => scrollToTarget('departments'), 400)
   }
 
+  const codeRanges = [
+    { label: 'ICD-10-CM', value: dept.icd },
+    { label: 'CPT®', value: dept.cpt },
+    { label: 'HCPCS Level II', value: dept.hcpcs },
+  ]
+  const knownRanges = codeRanges.filter((range) => hasValue(range.value))
+  const nextCaseIndex = activeCaseIndex + 1 < trialCases.length ? activeCaseIndex + 1 : null
+
   return (
-    <div className="min-h-screen bg-[#FAF6F2] text-charcoal flex flex-col selection:bg-accent selection:text-white">
-      {/* =========================================================================
-          TOP STICKY NAVBAR
-          ========================================================================= */}
-      <header className="sticky top-0 z-50 w-full bg-white/90 backdrop-blur-xl border-b border-charcoal/10 shadow-xs">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-8 py-3.5">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={onBack}
-              className="flex items-center gap-1.5 rounded-full bg-charcoal/5 hover:bg-charcoal/10 px-3 py-1.5 text-xs font-bold text-charcoal transition-colors cursor-pointer"
-            >
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-              </svg>
-              <span>Back to Home</span>
-            </button>
+    <div className="home-page relative flex min-h-screen flex-col overflow-x-clip selection:bg-accent selection:text-white">
+      <SceneLayer variant="helix" />
+      <div className="home-vignette" aria-hidden="true" />
+      <div className="home-grain" aria-hidden="true" />
 
-            <div className="hidden sm:flex items-center gap-2 text-xs font-mono text-charcoal/50">
-              <span>CODIVIA</span>
-              <span>/</span>
-              <span>Specialties</span>
-              <span>/</span>
-              <span className="font-bold text-accent">{dept.name}</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {user && (
-              <button
-                type="button"
-                onClick={onSignOut}
-                disabled={isSigningOut}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-charcoal/5 hover:bg-charcoal/10 px-3.5 py-1.5 text-xs font-bold text-charcoal/70 hover:text-charcoal transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                title="Sign Out"
-              >
-                <span>{user.name || user.email?.split('@')[0] || 'Coder'}</span>
-                <span className="text-charcoal/30">|</span>
-                <span>{isSigningOut ? 'Signing out…' : 'Sign out'}</span>
-              </button>
-            )}
-
+      {/* ============================== HEADER ============================== */}
+      <header
+        className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${
+          scrolled ? 'border-b border-bone/[0.06] bg-[#0A0908]/75 backdrop-blur-xl' : 'bg-transparent'
+        }`}
+      >
+        <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between gap-4 px-5 sm:px-10">
+          <div className="flex min-w-0 items-center gap-4 sm:gap-6">
             <button
               type="button"
-              onClick={() => scrollToSection('pricing-packs')}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-accent/10 border border-accent/30 hover:bg-accent hover:text-white px-4 py-1.5 text-xs font-bold text-accent transition-all cursor-pointer"
+              onClick={onBack}
+              aria-label="Back to home"
+              className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-bone/20 text-bone transition hover:border-accent hover:bg-accent hover:text-charcoal cursor-pointer"
             >
-              <span>Unlock More Charts</span>
-              <span>↓</span>
+              <FaArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
             </button>
+            <button type="button" onClick={onBack} className="hidden shrink-0 cursor-pointer sm:block" aria-label="Codivia home">
+              <CodiviaLogo variant="compact" theme="dark" height={28} showTagline={false} />
+            </button>
+            <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-bone/40 md:flex">
+              <button type="button" onClick={goToAllSpecialties} className="transition hover:text-bone cursor-pointer">
+                Specialties
+              </button>
+              <span>/</span>
+              <span className="truncate text-accent">{dept.name}</span>
+            </nav>
+          </div>
 
-            {/* <button
-              onClick={() => scrollToSection('pricing-packs')}
-              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-accent via-accent-bright to-accent px-4 sm:px-5 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-md shadow-accent/25 hover:shadow-lg hover:shadow-accent/40 transition-all cursor-pointer"
+          <div className="flex shrink-0 items-center gap-3">
+            {user && (
+              <>
+                <span className="hidden text-sm text-bone/70 lg:inline">Hi, {user.name?.split(' ')[0] || user.email?.split('@')[0] || 'Coder'}</span>
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  disabled={isSigningOut}
+                  className="hidden rounded-full border border-bone/20 px-5 py-2.5 text-sm font-medium text-bone transition hover:border-bone disabled:cursor-not-allowed disabled:opacity-50 sm:inline-flex cursor-pointer"
+                >
+                  {isSigningOut ? 'Signing out…' : 'Sign out'}
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => scrollToTarget('pricing-packs')}
+              className="rounded-full bg-bone px-5 py-2.5 text-sm font-semibold text-charcoal transition hover:bg-accent cursor-pointer"
             >
-              <span>Get Full Access</span>
-              <span>→</span>
-            </button> */}
+              Unlock charts
+            </button>
           </div>
         </div>
       </header>
 
-      {/* =========================================================================
-          HERO BANNER SECTION: Linear Gradient Background & 3D Medical Illustration
-          ========================================================================= */}
-      <section className="relative overflow-hidden bg-[linear-gradient(130deg,#FFFFFF_0%,#FFF7F2_25%,#FFEEE4_55%,#FFE6D8_80%,#FFF5EE_100%)] py-14 sm:py-18 border-b border-charcoal/10">
-        {/* Linear Background Dot & Line Matrix Texture */}
-        <div
-          className="pointer-events-none absolute inset-0 z-0 opacity-60"
-          style={{
-            backgroundImage: `
-              radial-gradient(circle at center, rgba(241, 90, 36, 0.08) 1.5px, transparent 1.5px),
-              linear-gradient(to right, rgba(241, 90, 36, 0.03) 1px, transparent 1px),
-              linear-gradient(to bottom, rgba(20, 18, 16, 0.02) 1px, transparent 1px)
-            `,
-            backgroundSize: '24px 24px, 96px 96px, 96px 96px',
-            maskImage: 'linear-gradient(to bottom, #000 70%, transparent 100%)',
-            WebkitMaskImage: 'linear-gradient(to bottom, #000 70%, transparent 100%)',
-          }}
-        />
-
-        {/* Ambient Linear Directional Glow Orbs */}
-        <div className="pointer-events-none absolute -top-28 -right-20 h-[560px] w-[560px] rounded-full bg-gradient-to-br from-accent/25 via-[#FF6B00]/15 to-transparent blur-[140px]" />
-        <div className="pointer-events-none absolute -bottom-20 -left-20 h-[480px] w-[480px] rounded-full bg-gradient-to-tr from-amber-400/20 via-accent/10 to-transparent blur-[130px]" />
-
-        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            {/* Left: Department Curriculum Narrative */}
-            <div className="lg:col-span-7 flex flex-col justify-center">
-              <div className="flex items-center gap-2.5 mb-3">
-                <span className="font-mono text-xs font-black text-accent bg-accent/10 border border-accent/30 px-3 py-1 rounded-full shadow-xs">
-                  SPECIALTY #{dept.index}
+      <main className="relative z-10">
+        {/* ============================== HERO ============================== */}
+        <section className="relative flex min-h-[100svh] items-center pb-16 pt-32 sm:pt-36">
+          <div className="mx-auto grid w-full max-w-[1440px] items-center gap-12 px-5 sm:px-10 lg:grid-cols-[1.25fr_1fr]">
+            <div>
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+                className="flex flex-wrap items-center gap-3"
+              >
+                {dept.imageUrl ? (
+                  <img src={dept.imageUrl} alt="" className="h-12 w-12 rounded-full border border-bone/15 object-cover" />
+                ) : (
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full border border-bone/15 text-accent">
+                    <DeptIcon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                )}
+                <SectionLabel index={dept.index}>Specialty</SectionLabel>
+                <span className="flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-300">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                  {trialCases.length} free trial charts
                 </span>
-                <span className="font-mono text-xs font-bold text-emerald-600 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  5 Free Trial Charts Available
-                </span>
-              </div>
+              </motion.div>
 
-              <h1 className="text-3xl sm:text-5xl font-black text-charcoal tracking-tight leading-[1.1]">
-                {dept.name} <span className="text-accent">Coding Sandbox</span>
+              <h1 className="mt-8 text-[clamp(2.8rem,6.4vw,6.6rem)] font-semibold leading-[0.92] tracking-[-0.045em] text-bone">
+                <MaskLines key={dept.id} immediate delay={0.15} lines={[dept.name, <span className="font-serif-display text-accent">coding sandbox.</span>]} />
               </h1>
 
-              <p className="mt-4 text-base sm:text-lg text-charcoal/80 leading-relaxed font-normal">
+              <Reveal delay={0.4} className="mt-8 max-w-xl text-lg leading-relaxed text-bone/65">
                 {dept.focus}
-              </p>
+              </Reveal>
 
-              {/* Department Code Range Matrix Badges */}
-              <div className="mt-6 grid grid-cols-3 gap-3 font-mono text-xs max-w-xl">
-                <div className="rounded-2xl bg-white border border-accent/20 p-3 shadow-xs">
-                  <span className="text-[10px] font-extrabold text-accent block uppercase">ICD-10-CM</span>
-                  <span className="text-sm font-black text-charcoal mt-0.5 block truncate">{dept.icd}</span>
-                </div>
-                <div className="rounded-2xl bg-white border border-accent/20 p-3 shadow-xs">
-                  <span className="text-[10px] font-extrabold text-accent block uppercase">CPT®-4</span>
-                  <span className="text-sm font-black text-charcoal mt-0.5 block truncate">{dept.cpt}</span>
-                </div>
-                <div className="rounded-2xl bg-white border border-accent/20 p-3 shadow-xs">
-                  <span className="text-[10px] font-extrabold text-accent block uppercase">HCPCS LVL II</span>
-                  <span className="text-sm font-black text-charcoal mt-0.5 block truncate">{dept.hcpcs}</span>
-                </div>
-              </div>
-
-              {/* Quick Jump Buttons */}
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => scrollToSection('trial-sandbox')}
-                  className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-xs sm:text-sm font-bold uppercase tracking-wider text-white shadow-xl shadow-accent/25 hover:bg-accent-bright transition-all cursor-pointer"
-                >
-                  <span>Practice 5 Free Trial Charts</span>
-                  <span>↓</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollToSection('pricing-packs')}
-                  className="inline-flex items-center gap-2 rounded-full border border-charcoal/20 bg-white px-5 py-3 text-xs sm:text-sm font-bold text-charcoal hover:bg-charcoal/5 transition-all cursor-pointer"
-                >
-                  <span>Buy {dept.name} Chart Packs</span>
-                  <span>→</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Right: 3D Transparent Medical Illustration */}
-            <div className="lg:col-span-5 flex justify-center items-center">
-              <div className="relative w-64 h-64 sm:w-80 sm:h-80 flex items-center justify-center">
-                {/* Radiant Backdrop Aura */}
-                <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-accent/25 to-amber-300/30 blur-3xl opacity-80" />
-                <div className="relative z-10 w-full h-full flex items-center justify-center p-4">
-                  <DepartmentImage
-                    key={dept.id}
-                    dept={dept}
-                    className="h-full w-full rounded-[2rem] object-cover shadow-2xl animate-float"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          INTERACTIVE 5 FREE TRIAL PRACTICE CHARTS EHR SIMULATOR
-          ========================================================================= */}
-      <section id="trial-sandbox" className="py-14 sm:py-20 px-4 sm:px-8 max-w-7xl mx-auto w-full">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-600 font-mono uppercase tracking-wider mb-2">
-              <span>Free Candidate Assessment</span>
-              <span>•</span>
-              <span>5 Real Encounters</span>
-            </div>
-            <h2 className="text-2xl sm:text-4xl font-black text-charcoal tracking-tight">
-              Interactive <span className="text-accent">{dept.name}</span> Trial Sandbox
-            </h2>
-            <p className="text-sm text-charcoal/70 mt-1 max-w-2xl">
-              Code these 5 authentic hospital charts using official ICD-10-CM and CPT® rules. Receive instant validation and clinical rationale.
-            </p>
-          </div>
-
-          {/* Progress Pill */}
-          <div className="flex items-center gap-3 bg-white border border-charcoal/10 rounded-2xl p-3 shadow-xs">
-            <div className="text-right">
-              <span className="text-[10px] font-mono font-bold text-charcoal/50 uppercase block">Trial Progress</span>
-              <span className="text-sm font-mono font-black text-charcoal">
-                {completedCount} of {trialCases.length} Solved
-              </span>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent font-black font-mono">
-              {Math.round((completedCount / trialCases.length) * 100)}%
-            </div>
-          </div>
-        </div>
-
-        {/* Case Navigation Tabs */}
-        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-3 mb-6">
-          {trialCases.map((c, idx) => {
-            const isSelected = activeCaseIndex === idx
-            const status = caseProgress[c.id]
-
-            return (
-              <button
-                key={c.id}
-                onClick={() => setActiveCaseIndex(idx)}
-                className={`flex items-center gap-2.5 rounded-2xl px-4 py-3 text-xs font-mono font-bold border shrink-0 transition-all cursor-pointer ${
-                  isSelected
-                    ? 'bg-charcoal text-white border-charcoal shadow-md scale-[1.02]'
-                    : 'bg-white text-charcoal/80 border-charcoal/10 hover:border-accent hover:bg-white/90'
-                }`}
-              >
-                <span
-                  className={`h-5 w-5 rounded-lg flex items-center justify-center text-[10px] ${
-                    isSelected
-                      ? 'bg-accent text-white'
-                      : status === 'passed'
-                      ? 'bg-emerald-500 text-white'
-                      : 'bg-charcoal/10 text-charcoal'
-                  }`}
-                >
-                  {status === 'passed' ? '✓' : idx + 1}
-                </span>
-                <span className="font-sans font-bold truncate max-w-[160px] sm:max-w-[200px]">
-                  {c.title}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-
-        {/* 2-Column EHR Chart & Code Entry Console */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left: Patient EHR Medical Record Sheet (7 cols) */}
-          <div className="lg:col-span-7 rounded-3xl bg-white border border-charcoal/15 shadow-xl overflow-hidden">
-            {/* EHR Window Header */}
-            <div className="bg-[#1E293B] text-white px-5 py-3.5 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-red-400/80" />
-                <span className="h-3 w-3 rounded-full bg-amber-400/80" />
-                <span className="h-3 w-3 rounded-full bg-emerald-400/80" />
-                <span className="ml-2 text-xs font-mono font-bold text-slate-300">
-                  EHR ENCOUNTER #{activeCase.id.toUpperCase()}
-                </span>
-              </div>
-              <span className="text-[11px] font-mono bg-slate-700/80 px-2.5 py-0.5 rounded-md text-emerald-400 font-bold">
-                {activeCase.patient.setting}
-              </span>
-            </div>
-
-            {/* Patient Header Banner */}
-            <div className="bg-slate-50 border-b border-slate-200/80 px-5 py-3 flex flex-wrap items-center justify-between text-xs font-mono text-slate-700 gap-2">
-              <div>
-                <span className="text-slate-400">AGE/SEX: </span>
-                <span className="font-bold">{activeCase.patient.age}yo {activeCase.patient.gender}</span>
-              </div>
-              <div>
-                <span className="text-slate-400">SPECIALTY: </span>
-                <span className="font-bold text-accent">{dept.name}</span>
-              </div>
-              <div>
-                <span className="text-slate-400">STATUS: </span>
-                <span className="font-bold text-emerald-600">Pending Coding Sign-off</span>
-              </div>
-            </div>
-
-            {/* Clinical Narrative Content */}
-            <div className="p-6 space-y-5 text-sm leading-relaxed text-slate-800 font-sans max-h-[460px] overflow-y-auto">
-              <div>
-                <h4 className="text-xs font-mono font-black uppercase tracking-wider text-slate-400 mb-1">
-                  History of Present Illness (HPI)
-                </h4>
-                <p className="bg-slate-50 p-3 rounded-xl border border-slate-200/60">{activeCase.hpi}</p>
-              </div>
-
-              <div>
-                <h4 className="text-xs font-mono font-black uppercase tracking-wider text-slate-400 mb-1">
-                  Physical Examination & Diagnostic Diagnostics
-                </h4>
-                <p className="bg-slate-50 p-3 rounded-xl border border-slate-200/60">{activeCase.exam}</p>
-              </div>
-
-              <div>
-                <h4 className="text-xs font-mono font-black uppercase tracking-wider text-slate-400 mb-1">
-                  Operative / Clinical Procedure Details
-                </h4>
-                <p className="bg-slate-50 p-3 rounded-xl border border-slate-200/60">{activeCase.procedure}</p>
-              </div>
-
-              <div>
-                <h4 className="text-xs font-mono font-black uppercase tracking-wider text-slate-400 mb-1">
-                  Physician Post-Procedure Findings
-                </h4>
-                <p className="bg-emerald-50/70 text-emerald-950 p-3 rounded-xl border border-emerald-200/60 font-medium">
-                  {activeCase.findings}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Right: Code Input & Instant Validation Console (5 cols) */}
-          <div className="lg:col-span-5 flex flex-col gap-5">
-            <div className="rounded-3xl bg-white border border-charcoal/15 shadow-xl p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-black text-charcoal tracking-tight">Code Entry Terminal</h3>
-                <span className="text-xs font-mono font-bold text-accent bg-accent/10 px-2.5 py-1 rounded-lg">
-                  Sub-second Logic
-                </span>
-              </div>
-
-              <form onSubmit={handleValidateCode} className="space-y-4">
+              <Reveal delay={0.5} className="mt-8 flex flex-wrap gap-x-10 gap-y-4 border-t border-bone/10 pt-6">
+                {(knownRanges.length ? knownRanges : [{ label: 'Coding systems', value: 'ICD-10-CM · CPT® · HCPCS II' }]).map((range) => (
+                  <div key={range.label}>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-bone/40">{range.label}</p>
+                    <p className="mt-1.5 font-mono text-sm text-bone">{range.value}</p>
+                  </div>
+                ))}
                 <div>
-                  <label className="block text-xs font-mono font-bold uppercase tracking-wider text-charcoal/70 mb-1.5">
-                    1. Primary ICD-10-CM Diagnosis Code
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={`e.g. ${activeCase.expectedCodes.icd[0] || 'I21.4'}`}
-                    value={userIcd}
-                    onChange={(e) => setUserIcd(e.target.value)}
-                    className="w-full rounded-xl border border-charcoal/20 bg-slate-50 px-4 py-2.5 font-mono text-sm uppercase text-charcoal font-bold focus:border-accent focus:bg-white focus:outline-none transition-colors"
-                  />
+                  <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-bone/40">Chart library</p>
+                  <p className="mt-1.5 font-mono text-sm text-accent">{Number(dept.charts || 0).toLocaleString('en-IN')} charts</p>
                 </div>
+              </Reveal>
 
-                <div>
-                  <label className="block text-xs font-mono font-bold uppercase tracking-wider text-charcoal/70 mb-1.5">
-                    2. CPT® Procedure Code & Modifiers
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={`e.g. ${activeCase.expectedCodes.cpt[0] || '92928-LD'}`}
-                    value={userCpt}
-                    onChange={(e) => setUserCpt(e.target.value)}
-                    className="w-full rounded-xl border border-charcoal/20 bg-slate-50 px-4 py-2.5 font-mono text-sm uppercase text-charcoal font-bold focus:border-accent focus:bg-white focus:outline-none transition-colors"
-                  />
-                </div>
+              <Reveal delay={0.6} className="mt-10 flex flex-wrap gap-3">
+                <PillButton onClick={() => scrollToTarget('trial-sandbox')}>Practice {trialCases.length} free charts</PillButton>
+                <PillButton variant="ghost" onClick={() => scrollToTarget('pricing-packs')}>
+                  Buy chart packs
+                </PillButton>
+              </Reveal>
+            </div>
 
-                <div>
-                  <label className="block text-xs font-mono font-bold uppercase tracking-wider text-charcoal/70 mb-1.5">
-                    3. HCPCS Level II Supply / Device (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. C1761 (if applicable)"
-                    value={userHcpcs}
-                    onChange={(e) => setUserHcpcs(e.target.value)}
-                    className="w-full rounded-xl border border-charcoal/20 bg-slate-50 px-4 py-2.5 font-mono text-sm uppercase text-charcoal font-bold focus:border-accent focus:bg-white focus:outline-none transition-colors"
-                  />
-                </div>
+            {/* the 3D DNA helix sits here */}
+            <SceneSlot portrait name="hero" className="order-first mx-auto w-full max-w-[13rem] sm:max-w-[16rem] lg:order-none lg:ml-auto lg:mr-12 lg:max-w-[22rem]" />
+          </div>
+        </section>
 
-                <div className="pt-2">
+        {/* ============================== TRIAL SANDBOX ============================== */}
+        <section id="trial-sandbox" className="relative py-24 sm:py-32">
+          <div className="mx-auto max-w-[1440px] px-5 sm:px-10">
+            {/* helix on the left, copy on the right */}
+            <div className="flex flex-col justify-between gap-10 lg:flex-row-reverse lg:items-center">
+              <div className="lg:max-w-[38rem]">
+                <SectionLabel index="01">Free trial</SectionLabel>
+                <h2 className="mt-8 text-[clamp(2.4rem,5vw,4.5rem)] font-semibold leading-[0.95] tracking-[-0.04em] text-bone">
+                  <MaskLines lines={[`Code ${trialCases.length} real charts,`, <span className="font-serif-display text-accent">on the house.</span>]} />
+                </h2>
+                <Reveal className="mt-6 max-w-md text-bone/60">
+                  Read each encounter, enter your ICD-10-CM and CPT® codes, and get instant feedback with the clinical rationale.
+                </Reveal>
+                <Reveal className="mt-8">
+                  <ProgressRing value={completedCount} total={trialCases.length} />
+                </Reveal>
+              </div>
+              <SceneSlot portrait name="trial" className="w-full max-w-[11rem] sm:max-w-[13rem] lg:ml-24 lg:w-[15rem] lg:max-w-none" />
+            </div>
+
+            {/* Case tabs */}
+            <div className="no-scrollbar mt-14 flex gap-2 overflow-x-auto pb-2" role="tablist" aria-label="Trial charts">
+              {trialCases.map((c, idx) => {
+                const isSelected = activeCaseIndex === idx
+                const status = caseProgress[c.id]
+                return (
                   <button
-                    type="submit"
-                    className="w-full rounded-full bg-accent hover:bg-accent-bright py-3.5 text-xs sm:text-sm font-bold uppercase tracking-wider text-white shadow-md shadow-accent/30 transition-all cursor-pointer"
-                  >
-                    Validate & Grade Chart
-                  </button>
-                </div>
-              </form>
-
-              {/* Instant Scoring Feedback Window */}
-              <AnimatePresence>
-                {validationResult && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    className={`mt-5 rounded-2xl p-4 border text-xs leading-relaxed ${
-                      validationResult.isCorrect
-                        ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-                        : 'bg-amber-50 border-amber-300 text-amber-950'
+                    key={c.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setActiveCaseIndex(idx)}
+                    className={`flex shrink-0 items-center gap-3 rounded-full border py-2 pl-2 pr-5 text-left text-sm transition-colors cursor-pointer ${
+                      isSelected ? 'border-bone bg-bone text-charcoal' : 'border-bone/15 text-bone/70 hover:border-bone/40 hover:text-bone'
                     }`}
                   >
-                    <div className="flex items-center justify-between font-bold mb-2">
-                      <span className="flex items-center gap-1.5 text-sm">
-                        {validationResult.isCorrect ? '✓ Verified Clinical Solution' : '⚠️ Guideline Mismatch'}
-                      </span>
-                      <span className="font-mono text-[10px] uppercase tracking-wider bg-white/80 px-2 py-0.5 rounded">
-                        AHA & NCCI Validated
-                      </span>
-                    </div>
-
-                    <div className="space-y-1 font-mono text-[11px] mb-2 bg-white/60 p-2.5 rounded-xl">
-                      <div><strong className="text-accent">Target ICD-10:</strong> {validationResult.expectedIcd}</div>
-                      <div><strong className="text-accent">Target CPT®:</strong> {validationResult.expectedCpt}</div>
-                      <div><strong className="text-accent">Target HCPCS:</strong> {validationResult.expectedHcpcs}</div>
-                    </div>
-
-                    <p className="font-sans font-medium text-charcoal/85">{validationResult.rationale}</p>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                    <span
+                      className={`flex h-7 w-7 items-center justify-center rounded-full font-mono text-[11px] ${
+                        status === 'passed' ? 'bg-emerald-400 text-charcoal' : isSelected ? 'bg-accent text-charcoal' : 'bg-bone/10 text-bone'
+                      }`}
+                    >
+                      {status === 'passed' ? <FaCheck className="h-2.5 w-2.5" /> : idx + 1}
+                    </span>
+                    <span className="max-w-[180px] truncate font-medium sm:max-w-[240px]">{c.title}</span>
+                  </button>
+                )
+              })}
             </div>
-          </div>
-        </div>
-      </section>
 
-      {/* =========================================================================
-          TIERED CHART PACK PRICING SECTION (Specific to Department)
-          ========================================================================= */}
-      <section id="pricing-packs" className="bg-gradient-to-b from-[#FAF6F2] via-white to-[#FAF6F2] py-16 sm:py-24 border-t border-charcoal/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-12">
-            <span className="font-mono text-xs font-black uppercase tracking-widest text-accent bg-accent/10 px-3.5 py-1 rounded-full border border-accent/20">
-              EXPAND YOUR PRACTICE CORPUS
-            </span>
-            <h2 className="text-3xl sm:text-5xl font-black text-charcoal tracking-tight mt-3">
-              Buy Authentic <span className="text-accent">{dept.name}</span> Practice Charts
-            </h2>
-            <p className="text-sm sm:text-base text-charcoal/70 mt-3 leading-relaxed">
-              Unlock hundreds of authentic hospital encounters for {dept.name}. Select the chart tier that matches your career goal and gain instant access to the Codivia Software Workspace.
-            </p>
-          </div>
+            {activeCase && (
+              <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1.15fr_1fr]">
+                {/* The chart, printed on paper */}
+                <AnimatePresence mode="wait">
+                  <motion.article
+                    key={activeCase.id}
+                    initial={{ opacity: 0, y: 30, rotate: -1 }}
+                    animate={{ opacity: 1, y: 0, rotate: -0.4 }}
+                    exit={{ opacity: 0, y: -20 }}
+                    transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+                    className="rounded-[28px] bg-[#F6F1EB] p-7 text-charcoal shadow-[0_40px_80px_-20px_rgba(0,0,0,0.7)] sm:p-10"
+                  >
+                    <div className="flex items-start justify-between gap-4 border-b border-charcoal/10 pb-5">
+                      <div>
+                        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-charcoal/50">
+                          Encounter {activeCase.id.toUpperCase()} · {activeCase.patient.setting}
+                        </p>
+                        <h3 className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">{activeCase.title}</h3>
+                        <p className="mt-1 text-sm text-charcoal/55">
+                          Patient: {activeCase.patient.age}-year-old {activeCase.patient.gender.toLowerCase()} · {dept.name}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-charcoal px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-bone">No PHI</span>
+                    </div>
+                    <div data-lenis-prevent className="mt-6 max-h-[30rem] space-y-5 overflow-y-auto pr-2 text-[15px] leading-relaxed text-charcoal/80">
+                      {[
+                        ['History of present illness', activeCase.hpi],
+                        ['Exam & diagnostics', activeCase.exam],
+                        ['Procedure', activeCase.procedure],
+                        ['Findings', activeCase.findings],
+                      ].map(([label, text]) => (
+                        <div key={label}>
+                          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-accent">{label}</p>
+                          <p className="mt-1.5">{text}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </motion.article>
+                </AnimatePresence>
 
-          <PackageBrowser onBuy={handleBuyPack} />
-        </div>
-      </section>
+                {/* The coding panel */}
+                <div className="rounded-[28px] border border-bone/10 bg-[#121110]/80 p-7 backdrop-blur-xl sm:p-10">
+                  <div className="flex items-center justify-between gap-4">
+                    <p className="font-mono text-xs uppercase tracking-[0.25em] text-bone/45">
+                      Chart {activeCaseIndex + 1} of {trialCases.length}
+                    </p>
+                    <span className="rounded-full border border-bone/10 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-bone/50">Instant check</span>
+                  </div>
+                  <h3 className="mt-4 text-2xl font-semibold tracking-tight text-bone">Assign the codes</h3>
 
-      {/* =========================================================================
-          OTHER CLINICAL DEPARTMENTS EXPLORER STRIP
-          ========================================================================= */}
-      <section className="bg-charcoal text-white py-12 px-4 sm:px-8 border-t border-charcoal/30">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-            <div>
-              <span className="text-xs font-mono font-bold text-accent uppercase tracking-widest">
-                22 CLINICAL TRACKS
-              </span>
-              <h3 className="text-xl sm:text-2xl font-black text-white mt-1">
-                Explore Other Specialized Medical Departments
-              </h3>
-            </div>
-            <button
-              onClick={() => {
-                if (onBack) {
-                  onBack()
-                } else {
-                  window.location.hash = ''
-                }
-                setTimeout(() => {
-                  const deptSection = document.getElementById('departments')
-                  if (deptSection) {
-                    deptSection.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                  }
-                }, 80)
-              }}
-              className="text-xs font-mono font-bold text-slate-300 hover:text-white flex items-center gap-1.5 transition-colors self-start sm:self-auto cursor-pointer"
-            >
-              <span>View All {departments.length} Specialties</span>
-              <span>→</span>
-            </button>
-          </div>
+                  <form onSubmit={handleValidateCode} className="mt-8 space-y-5">
+                    <CodeField
+                      label="ICD-10-CM diagnosis"
+                      value={userIcd}
+                      onChange={(e) => setUserIcd(e.target.value)}
+                      placeholder="e.g. R07.9"
+                      status={validationResult?.icdStatus}
+                    />
+                    <CodeField
+                      label="CPT® procedure + modifiers"
+                      value={userCpt}
+                      onChange={(e) => setUserCpt(e.target.value)}
+                      placeholder="e.g. 99285-25"
+                      status={validationResult?.cptStatus}
+                    />
+                    <CodeField
+                      label="HCPCS Level II"
+                      hint="optional"
+                      value={userHcpcs}
+                      onChange={(e) => setUserHcpcs(e.target.value)}
+                      placeholder="e.g. C1761 (if applicable)"
+                      status={validationResult?.hcpcsStatus === 'correct' && userHcpcs ? 'correct' : undefined}
+                    />
+                    <button
+                      type="submit"
+                      className="group mt-2 flex w-full items-center justify-center gap-3 rounded-full bg-accent py-4 text-sm font-semibold tracking-wide text-charcoal transition-colors hover:bg-bone cursor-pointer"
+                    >
+                      Check my codes
+                      <FaArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
+                    </button>
+                  </form>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-            {departments.slice(0, 12).map((other) => (
-              <a
-                key={other.id}
-                href={`#/department/${other.id}`}
-                className={`p-3 rounded-2xl border text-center transition-all ${
-                  other.id === dept.id
-                    ? 'bg-accent text-white border-accent shadow-md'
-                    : 'bg-white/5 border-white/10 hover:border-accent/40 hover:bg-white/10 text-slate-300 hover:text-white'
-                }`}
-              >
-                <span className="font-mono text-[10px] text-accent/80 block">#{other.index}</span>
-                <span className="text-xs font-bold truncate block mt-0.5">{other.name}</span>
-                <span className="text-[9px] font-mono opacity-60 block mt-1">{other.charts} charts</span>
-              </a>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          CHECKOUT & SOFTWARE ACCESS UNLOCK MODAL
-          ========================================================================= */}
-      <AnimatePresence>
-        {showCheckoutModal && checkoutPackage && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-lg rounded-3xl bg-white p-6 sm:p-8 border border-charcoal/15 shadow-2xl overflow-hidden"
-            >
-              {/* Close Button */}
-              <button
-                onClick={() => setShowCheckoutModal(false)}
-                className="absolute top-4 right-4 h-8 w-8 rounded-full bg-charcoal/5 hover:bg-charcoal/10 flex items-center justify-center text-charcoal font-bold transition-colors cursor-pointer"
-              >
-                ✕
-              </button>
-
-              <div className="flex items-center gap-2 mb-2">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-xs font-mono font-bold text-emerald-600 uppercase">
-                  Secure Checkout & Instant Software Access
-                </span>
-              </div>
-
-              <h3 className="text-2xl font-black text-charcoal tracking-tight">
-                Unlock {checkoutPackage.name}
-              </h3>
-              <p className="text-xs text-charcoal/70 mt-1">
-                Gains immediate full access to {checkoutPackage.chartCount} practice charts{checkoutPackage.accessDays ? ` for ${checkoutPackage.accessDays} days` : ''} in the Codivia EHR Coding Software.
-              </p>
-
-              {/* Order Summary Box */}
-              <div className="my-5 rounded-2xl bg-slate-50 border border-charcoal/10 p-4 space-y-2 text-xs font-mono">
-                <div className="flex justify-between">
-                  <span className="text-charcoal/60">Specialty Department:</span>
-                  <span className="font-bold text-charcoal">{checkoutPackage.department?.name || `${dept.name} (#${dept.index})`}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-charcoal/60">Encounter Package:</span>
-                  <span className="font-bold text-charcoal">{checkoutPackage.chartCount} Hospital Charts</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-charcoal/60">Software License:</span>
-                  <span className="font-bold text-emerald-600">Codivia EHR Workspace Pro</span>
-                </div>
-                <div className="pt-2 border-t border-charcoal/10 flex justify-between text-sm font-bold">
-                  <span>Total Due Today:</span>
-                  <span className="text-accent text-base">{checkoutPackage.formattedPrice}</span>
+                  <AnimatePresence>
+                    {validationResult && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -8 }}
+                        className={`mt-6 rounded-2xl border p-5 text-sm ${
+                          validationResult.isCorrect ? 'border-emerald-400/30 bg-emerald-400/[0.07]' : 'border-amber-400/30 bg-amber-400/[0.07]'
+                        }`}
+                      >
+                        <p className={`flex items-center gap-2 font-semibold ${validationResult.isCorrect ? 'text-emerald-300' : 'text-amber-300'}`}>
+                          {validationResult.isCorrect ? <FaCheck className="h-3.5 w-3.5" /> : <FaExclamationTriangle className="h-3.5 w-3.5" />}
+                          {validationResult.isCorrect ? 'Correct — that matches the answer key.' : 'Not quite — compare with the answer key.'}
+                        </p>
+                        <dl className="mt-4 grid gap-2 font-mono text-xs">
+                          {[
+                            ['ICD-10-CM', validationResult.expectedIcd],
+                            ['CPT®', validationResult.expectedCpt],
+                            ['HCPCS', validationResult.expectedHcpcs],
+                          ].map(([label, value]) => (
+                            <div key={label} className="flex justify-between gap-4 border-b border-bone/[0.06] pb-2 last:border-0">
+                              <dt className="text-bone/45">{label}</dt>
+                              <dd className="text-right text-bone">{value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                        <p className="mt-4 leading-relaxed text-bone/65">{validationResult.rationale}</p>
+                        {nextCaseIndex !== null && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveCaseIndex(nextCaseIndex)}
+                            className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-accent transition hover:text-bone cursor-pointer"
+                          >
+                            Next chart <FaArrowRight className="h-3 w-3" />
+                          </button>
+                        )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               </div>
+            )}
+          </div>
+        </section>
 
-              {/* Action Buttons */}
-              <div className="space-y-3">
+        {/* ============================== CHART PACKS ============================== */}
+        <section id="pricing-packs" className="relative py-24 sm:py-32">
+          <div className="mx-auto max-w-[1440px] px-5 sm:px-10">
+            <div className="flex flex-col justify-between gap-10 lg:flex-row lg:items-center">
+              <div>
+                <SectionLabel index="02">Chart packs</SectionLabel>
+                <h2 className="mt-8 text-[clamp(2.4rem,5vw,4.5rem)] font-semibold leading-[0.95] tracking-[-0.04em] text-bone">
+                  <MaskLines lines={['Want more charts?', <>Unlock <span className="font-serif-display text-accent">a pack.</span></>]} />
+                </h2>
+                <Reveal className="mt-6 max-w-md text-bone/60">
+                  Pick a department and difficulty, choose which charts to unlock and pay securely — they open in your Codivia
+                  workspace right away.
+                </Reveal>
+              </div>
+              <SceneSlot portrait name="pricing" className="w-full max-w-[11rem] sm:max-w-[13rem] lg:mr-12 lg:w-[15rem] lg:max-w-none" />
+            </div>
+
+            <Reveal className="mt-14">
+              <PackageBrowser onBuy={handleBuyPack} />
+            </Reveal>
+          </div>
+        </section>
+
+        {/* ============================== OTHER DEPARTMENTS ============================== */}
+        <section className="relative pb-24 pt-12 sm:pb-32">
+          <div className="mx-auto max-w-[1440px] px-5 sm:px-10">
+            <div className="flex flex-col justify-between gap-10 lg:flex-row-reverse lg:items-center">
+              <div className="lg:max-w-[38rem]">
+                <SectionLabel index="03">Explore</SectionLabel>
+                <h2 className="mt-8 text-[clamp(2.2rem,4.4vw,4rem)] font-semibold leading-[0.95] tracking-[-0.04em] text-bone">
+                  <MaskLines lines={['Try another', <span className="font-serif-display text-accent">specialty.</span>]} />
+                </h2>
                 <button
                   type="button"
-                  disabled={isCheckoutBusy || paymentsUnavailable || !onCheckout}
-                  onClick={() => {
-                    setShowCheckoutModal(false)
-                    onCheckout?.(checkoutPackage)
-                  }}
-                  className="w-full rounded-full bg-gradient-to-r from-accent via-accent-bright to-accent py-3.5 text-xs sm:text-sm font-bold uppercase tracking-wider text-white shadow-xl shadow-accent/30 hover:scale-[1.02] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100"
+                  onClick={goToAllSpecialties}
+                  className="group mt-6 inline-flex items-center gap-2 text-sm text-bone/60 transition hover:text-bone cursor-pointer"
                 >
-                  {paymentsUnavailable
-                    ? 'Online payments opening soon'
-                    : isCheckoutBusy
-                      ? 'Payment in progress…'
-                      : `Pay with Razorpay / UPI / Card (${checkoutPackage.formattedPrice})`}
-                </button>
-                <button
-                  onClick={() => setShowCheckoutModal(false)}
-                  className="w-full rounded-full border border-charcoal/15 py-2.5 text-xs font-bold text-charcoal/70 hover:bg-charcoal/5 transition-colors cursor-pointer"
-                >
-                  Continue Practicing Free Charts
+                  View all {departments.length} specialties on the home page
+                  <FaArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
                 </button>
               </div>
+              <SceneSlot portrait name="explore" className="w-full max-w-[11rem] sm:max-w-[13rem] lg:ml-24 lg:w-[15rem] lg:max-w-none" />
+            </div>
 
-              <div className="mt-4 flex items-center justify-center gap-4 text-[10px] font-mono text-charcoal/40">
-                <span>🔒 256-Bit SSL Encrypted</span>
-                <span>•</span>
-                <span>Instant Software Unlock</span>
-              </div>
-            </motion.div>
+            <ul className="mt-16 border-b border-bone/10">
+              {departments.map((other) => (
+                <DepartmentRow
+                  key={other.id}
+                  dept={other}
+                  isCurrent={other.id === dept.id}
+                  onOpen={(id) => {
+                    window.location.hash = `#/department/${id}`
+                  }}
+                />
+              ))}
+            </ul>
           </div>
+        </section>
+      </main>
+
+      <footer className="relative z-10 border-t border-bone/10">
+        <div className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-4 px-5 py-8 text-xs text-bone/40 sm:flex-row sm:px-10">
+          <p>© {new Date().getFullYear()} CODIVIA. A product of ThoughtFlows. All rights reserved.</p>
+          <button type="button" onClick={onBack} className="inline-flex items-center gap-2 transition hover:text-bone cursor-pointer">
+            <FaArrowLeft className="h-2.5 w-2.5" /> Back to home
+          </button>
+        </div>
+      </footer>
+
+      <CursorFollower />
+
+      {/* ============================== CHECKOUT MODAL ============================== */}
+      <AnimatePresence>
+        {showCheckoutModal && checkoutPackage && (
+          <motion.div
+            key="checkout"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+            onClick={() => setShowCheckoutModal(false)}
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="checkout-title"
+              initial={{ opacity: 0, scale: 0.96, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 20 }}
+              transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+              onClick={(event) => event.stopPropagation()}
+              className="relative w-full max-w-lg overflow-hidden rounded-[28px] border border-bone/10 bg-[#121110] p-7 text-bone shadow-2xl sm:p-9"
+            >
+              <button
+                type="button"
+                onClick={() => setShowCheckoutModal(false)}
+                aria-label="Close"
+                className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full border border-bone/15 text-bone/70 transition hover:border-bone hover:text-bone cursor-pointer"
+              >
+                <FaTimes className="h-3.5 w-3.5" />
+              </button>
+
+              <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.25em] text-emerald-300">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                Secure checkout
+              </p>
+              <h3 id="checkout-title" className="mt-4 pr-10 text-3xl font-semibold tracking-tight">
+                Unlock {checkoutPackage.name}
+              </h3>
+              <p className="mt-2 text-sm text-bone/60">
+                Full access to {checkoutPackage.chartCount} practice charts
+                {checkoutPackage.accessDays ? ` for ${checkoutPackage.accessDays} days` : ''} in the Codivia coding workspace.
+              </p>
+
+              <dl className="my-7 space-y-3 rounded-2xl border border-bone/10 bg-bone/[0.03] p-5 text-sm">
+                <div className="flex justify-between gap-4">
+                  <dt className="text-bone/50">Department</dt>
+                  <dd className="text-right font-medium">{checkoutPackage.department?.name || dept.name}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-bone/50">Charts</dt>
+                  <dd className="font-medium">{checkoutPackage.chartCount} hospital charts</dd>
+                </div>
+                <div className="flex justify-between gap-4 border-t border-bone/10 pt-3 text-base">
+                  <dt className="font-semibold">Total today</dt>
+                  <dd className="font-semibold text-accent">{checkoutPackage.formattedPrice}</dd>
+                </div>
+              </dl>
+
+              <button
+                type="button"
+                disabled={isCheckoutBusy || paymentsUnavailable || !onCheckout}
+                onClick={() => {
+                  setShowCheckoutModal(false)
+                  onCheckout?.(checkoutPackage)
+                }}
+                className="w-full rounded-full bg-accent py-4 text-sm font-semibold tracking-wide text-charcoal transition-colors hover:bg-bone disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-accent cursor-pointer"
+              >
+                {paymentsUnavailable
+                  ? 'Online payments opening soon'
+                  : isCheckoutBusy
+                    ? 'Payment in progress…'
+                    : `Pay ${checkoutPackage.formattedPrice} — UPI / Card`}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCheckoutModal(false)}
+                className="mt-3 w-full rounded-full border border-bone/15 py-3 text-sm text-bone/70 transition hover:border-bone/40 hover:text-bone cursor-pointer"
+              >
+                Keep practising free charts
+              </button>
+              <p className="mt-5 flex items-center justify-center gap-2 text-[11px] text-bone/35">
+                <FaLock className="h-2.5 w-2.5" /> Payments by Razorpay · charts unlock instantly
+              </p>
+            </motion.div>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>
