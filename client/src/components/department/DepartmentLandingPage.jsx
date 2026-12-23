@@ -506,7 +506,7 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
             </p>
           </div>
 
-          <PackageBrowser initialDeptId={dept.id} onBuy={handleBuyPack} />
+          <PackageBrowser onBuy={handleBuyPack} />
         </div>
       </section>
 

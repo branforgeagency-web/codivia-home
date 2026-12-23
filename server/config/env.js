@@ -42,7 +42,8 @@ const env = Object.freeze({
   corsOrigins: [
     'http://localhost:5173',
     'http://localhost:3000',
-    ...parseList(process.env.CLIENT_URL),
+    // Browsers send the origin without a trailing slash, so "https://site.com/" must still match.
+    ...parseList(process.env.CLIENT_URL).map((url) => url.replace(/\/+$/, '')),
   ],
 
   jwt: {
