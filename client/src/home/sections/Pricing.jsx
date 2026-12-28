@@ -1,7 +1,7 @@
 import PackageBrowser from '../../components/packages/PackageBrowser.jsx'
 import { MaskLines, Reveal, SceneSlot, SectionLabel } from '../ui.jsx'
 
-// Live packages from the API; buying opens the chart-range picker and Razorpay checkout (unchanged).
+// Live packages from the API; buying opens the purchase dialog (price, coupon) and Razorpay checkout.
 export default function Pricing({ onBuy }) {
   return (
     <section id="pricing" className="relative py-24 sm:py-36">
@@ -13,8 +13,8 @@ export default function Pricing({ onBuy }) {
               <MaskLines lines={['Pick a pack.', <>Unlock <span className="font-serif-display text-accent">instantly.</span></>]} />
             </h2>
             <Reveal className="mt-6 max-w-sm text-bone/60">
-              Choose a department and difficulty, pick which charts to unlock, pay securely — they open in your workspace
-              right away.
+              Choose how many charts you want and pay securely. Then pick your charts in Codivia, from any department and
+              any difficulty.
             </Reveal>
           </div>
           {/* the 3D tablet sits here */}

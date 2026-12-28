@@ -7,7 +7,7 @@ import PackageCardSkeleton from './PackageCardSkeleton.jsx'
 const GRID_CLASSES = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 items-stretch'
 const SKELETON_COUNT = 4
 
-function StatusPanel({ icon, title, message, action }) {
+function StatusPanel({ icon, title, message, action = null }) {
   return (
     <div className="mx-auto max-w-md rounded-[28px] border border-bone/10 bg-[#121110]/85 p-8 text-center">
       <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/10 text-xl">{icon}</span>
@@ -18,15 +18,9 @@ function StatusPanel({ icon, title, message, action }) {
   )
 }
 
-export default function PackageGrid({
-  deptId,
-  chartLabel,
-  onBuy,
-  onShowAll,
-  className = '',
-}) {
+export default function PackageGrid({ onBuy, className = '' }) {
   const { activePackageId, isBusy, paymentsEnabled } = useCheckout()
-  const { packages, currency, department, isLoading, isError, isEmpty, error, reload } = usePackages({ deptId })
+  const { packages, currency, isLoading, isError, isEmpty, error, reload } = usePackages()
   const [selectedId, setSelectedId] = useState(null)
 
   useEffect(() => {
@@ -70,22 +64,7 @@ export default function PackageGrid({
   if (isEmpty) {
     return (
       <div className={className}>
-        <StatusPanel
-          icon={department?.icon || '📦'}
-          title={department ? `No ${department.name} packages yet` : 'No packages available yet'}
-          message="New chart packs are on the way. Please check back soon."
-          action={
-            onShowAll && (
-              <button
-                type="button"
-                onClick={onShowAll}
-                className="mt-5 inline-flex items-center gap-2 rounded-full bg-bone px-5 py-2.5 text-sm font-semibold text-charcoal hover:bg-accent transition-colors cursor-pointer"
-              >
-                View all packages
-              </button>
-            )
-          }
-        />
+        <StatusPanel icon="📦" title="No packages available yet" message="New chart packs are on the way. Please check back soon." />
       </div>
     )
   }
@@ -97,7 +76,6 @@ export default function PackageGrid({
           key={pkg.id}
           pkg={pkg}
           currency={currency}
-          chartLabel={chartLabel}
           isSelected={selectedId === pkg.id}
           isProcessing={activePackageId === pkg.id}
           isUnavailable={paymentsEnabled === false}

@@ -48,7 +48,7 @@ export default function AuthForm({ mode, onModeChange, onAuthenticated, onPendin
           name: values.name.trim(),
           email: values.email.trim(),
           password: values.password,
-          phone: values.phone.trim() || undefined,
+          phone: values.phone.trim(),
           organization: values.organization.trim() || undefined,
         }
       : {
@@ -118,7 +118,7 @@ export default function AuthForm({ mode, onModeChange, onAuthenticated, onPendin
           autoComplete={isSignUp ? 'new-password' : 'current-password'}
           value={values.password}
           onChange={updateField('password')}
-          placeholder={isSignUp ? 'Min. 8 characters, letters & numbers' : '••••••••••••'}
+          placeholder={isSignUp ? 'Min. 8 characters: Aa, number & symbol' : '••••••••••••'}
           error={fieldErrors.password}
           maxLength={128}
         />
@@ -126,7 +126,7 @@ export default function AuthForm({ mode, onModeChange, onAuthenticated, onPendin
         {isSignUp && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
             <FormField
-              label="Phone (optional)"
+              label="Phone"
               type="tel"
               autoComplete="tel"
               inputMode="tel"

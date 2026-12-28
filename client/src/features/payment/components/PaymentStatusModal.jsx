@@ -5,7 +5,7 @@ import { useBodyScrollLock } from '../../../hooks/useBodyScrollLock.js'
 import { useEscapeKey } from '../../../hooks/useEscapeKey.js'
 import { formatCurrency } from '../../../utils/formatCurrency.js'
 import { CHECKOUT_STATUS, PAYMENT_ERROR_CODE } from '../paymentConstants.js'
-import { checkoutClosed, selectCheckout } from '../paymentSlice.js'
+import { checkoutClosed, selectAppUrl, selectCheckout } from '../paymentSlice.js'
 import { useCheckout } from '../hooks/useCheckout.js'
 
 const TOAST_DURATION_MS = 5000
@@ -68,7 +68,7 @@ function ReceiptRow({ label, value }) {
   )
 }
 
-function ModalBody({ checkout, onClose, onHide, onRetry }) {
+function ModalBody({ checkout, appUrl, onClose, onHide, onRetry }) {
   const { status, packageName, payment, error, notice } = checkout
   const amount = payment ? formatCurrency(payment.amount, { code: payment.currency, locale: 'en-IN' }) : null
 
@@ -103,14 +103,28 @@ function ModalBody({ checkout, onClose, onHide, onRetry }) {
           <StatusIcon tone="success">✓</StatusIcon>
           <h3 className="mt-6 text-2xl font-semibold tracking-tight text-bone">Payment successful</h3>
           <p className="mt-2 text-sm text-bone/60">
-            {packageName ? <strong>{packageName}</strong> : 'Your package'} is now unlocked in your Codivia workspace.
+            {packageName ? <strong>{packageName}</strong> : 'Your package'} is ready. Sign in to Codivia with this same account and
+            choose {payment?.chartCount ? `your ${payment.chartCount} charts` : 'your charts'}, from any department and difficulty.
           </p>
           <div className="my-6 w-full rounded-2xl border border-bone/10 bg-bone/[0.03] p-5 space-y-2.5 text-xs font-mono text-left">
             <ReceiptRow label="Amount paid" value={amount} />
+            <ReceiptRow label="Coupon" value={payment?.couponCode} />
             <ReceiptRow label="Payment ID" value={payment?.paymentId} />
             <ReceiptRow label="Order ID" value={payment?.orderId} />
           </div>
-          <PrimaryButton onClick={onClose}>Done</PrimaryButton>
+          <div className="w-full space-y-3">
+            {appUrl && (
+              <a
+                href={appUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block w-full rounded-full bg-accent py-4 text-sm font-semibold text-charcoal transition-colors hover:bg-bone"
+              >
+                Choose my charts in Codivia
+              </a>
+            )}
+            {appUrl ? <SecondaryButton onClick={onClose}>Close</SecondaryButton> : <PrimaryButton onClick={onClose}>Done</PrimaryButton>}
+          </div>
         </>
       )
 
@@ -175,6 +189,7 @@ function CancelledToast({ message, onClose }) {
 export default function PaymentStatusModal() {
   const dispatch = useDispatch()
   const checkout = useSelector(selectCheckout)
+  const appUrl = useSelector(selectAppUrl)
   const { buy } = useCheckout()
   const [hiddenStatus, setHiddenStatus] = useState(null)
 
@@ -224,7 +239,7 @@ export default function PaymentStatusModal() {
                 ✕
               </button>
             )}
-            <ModalBody checkout={checkout} onClose={close} onHide={hide} onRetry={retry} />
+            <ModalBody checkout={checkout} appUrl={appUrl} onClose={close} onHide={hide} onRetry={retry} />
             <span className="mt-6 text-[11px] text-bone/35">Secured by Razorpay · verified by Codivia servers</span>
           </motion.div>
         </div>

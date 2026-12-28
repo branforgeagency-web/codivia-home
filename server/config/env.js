@@ -70,6 +70,16 @@ const env = Object.freeze({
     authRateLimitMax: Number(process.env.AUTH_RATE_LIMIT_MAX) || 20,
   },
 
+  // The Codivia tool: its web address (links for students) and its API (emails, unlocking charts).
+  // apiKey is shared: the same value as HOME_API_KEY in the tool's backend.
+  tool: {
+    appUrl: readTrimmed('CODIVIA_TOOL_URL').replace(/\/+$/, ''),
+    chooseChartsPath: '/choose-charts', // the tool's page where buyers pick their charts
+    apiUrl: readTrimmed('CODIVIA_TOOL_API_URL').replace(/\/+$/, ''),
+    apiKey: readTrimmed('CODIVIA_TOOL_API_KEY'),
+    timeoutMs: parseNumber(process.env.CODIVIA_TOOL_TIMEOUT_MS, 10000),
+  },
+
   razorpay: {
     keyId: readTrimmed('RAZORPAY_KEY_ID'),
     keySecret: readTrimmed('RAZORPAY_KEY_SECRET'),

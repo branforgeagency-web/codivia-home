@@ -1,15 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { FaArrowLeft, FaArrowRight, FaCheck, FaExclamationTriangle, FaLock, FaTimes } from 'react-icons/fa'
+import { FaArrowLeft, FaArrowRight, FaCheck, FaExclamationTriangle } from 'react-icons/fa'
 import { getDepartmentCases } from '../../data/departmentCases.js'
 import PackageBrowser from '../packages/PackageBrowser.jsx'
-import { formatCurrency } from '../../utils/formatCurrency.js'
+
 import { usePublicDepartments } from '../../hooks/usePublicDepartments.js'
-import { useBodyScrollLock } from '../../hooks/useBodyScrollLock.js'
+
 import { toDepartmentView } from '../../utils/departmentView.js'
 import { departmentIcon } from '../../utils/departmentIcon.js'
 import CodiviaLogo from '../ui/CodiviaLogo.jsx'
-import { useCheckout } from '../../features/payment/index.js'
+
 import SceneLayer from '../../home/SceneLayer.jsx'
 import CursorFollower from '../../home/CursorFollower.jsx'
 import { scrollToTarget, scrollToTop, startSmoothScroll } from '../../home/scroll.js'
@@ -90,13 +90,9 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
   const [userHcpcs, setUserHcpcs] = useState('')
   const [validationResult, setValidationResult] = useState(null)
   const [caseProgress, setCaseProgress] = useState({})
-  const [showCheckoutModal, setShowCheckoutModal] = useState(false)
-  const [checkoutPackage, setCheckoutPackage] = useState(null)
-  const [scrolled, setScrolled] = useState(false)
-  const { isBusy: isCheckoutBusy, paymentsEnabled } = useCheckout()
-  const paymentsUnavailable = paymentsEnabled === false
 
-  useBodyScrollLock(showCheckoutModal)
+  const [scrolled, setScrolled] = useState(false)
+
   useEffect(() => startSmoothScroll(), [])
 
   useEffect(() => {
@@ -165,10 +161,6 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
 
   const completedCount = Object.values(caseProgress).filter((status) => status === 'passed').length
 
-  const handleBuyPack = (pkg, currency) => {
-    setCheckoutPackage({ ...pkg, formattedPrice: formatCurrency(pkg.price, currency) })
-    setShowCheckoutModal(true)
-  }
 
   const goToAllSpecialties = () => {
     if (onBack) onBack()
@@ -489,15 +481,15 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
                   <MaskLines lines={['Want more charts?', <>Unlock <span className="font-serif-display text-accent">a pack.</span></>]} />
                 </h2>
                 <Reveal className="mt-6 max-w-md text-bone/60">
-                  Pick a department and difficulty, choose which charts to unlock and pay securely — they open in your Codivia
-                  workspace right away.
+                  Choose how many charts you want and pay securely. Then pick your charts in Codivia, from {dept.name} or any
+                  other department, at any difficulty.
                 </Reveal>
               </div>
               <SceneSlot portrait name="pricing" className="w-full max-w-[11rem] sm:max-w-[13rem] lg:mr-12 lg:w-[15rem] lg:max-w-none" />
             </div>
 
             <Reveal className="mt-14">
-              <PackageBrowser onBuy={handleBuyPack} />
+              <PackageBrowser onBuy={onCheckout} />
             </Reveal>
           </div>
         </section>
@@ -549,94 +541,6 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
       </footer>
 
       <CursorFollower />
-
-      {/* ============================== CHECKOUT MODAL ============================== */}
-      <AnimatePresence>
-        {showCheckoutModal && checkoutPackage && (
-          <motion.div
-            key="checkout"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
-            onClick={() => setShowCheckoutModal(false)}
-          >
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="checkout-title"
-              initial={{ opacity: 0, scale: 0.96, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 20 }}
-              transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-              onClick={(event) => event.stopPropagation()}
-              className="relative w-full max-w-lg overflow-hidden rounded-[28px] border border-bone/10 bg-[#121110] p-7 text-bone shadow-2xl sm:p-9"
-            >
-              <button
-                type="button"
-                onClick={() => setShowCheckoutModal(false)}
-                aria-label="Close"
-                className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full border border-bone/15 text-bone/70 transition hover:border-bone hover:text-bone cursor-pointer"
-              >
-                <FaTimes className="h-3.5 w-3.5" />
-              </button>
-
-              <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.25em] text-emerald-300">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                Secure checkout
-              </p>
-              <h3 id="checkout-title" className="mt-4 pr-10 text-3xl font-semibold tracking-tight">
-                Unlock {checkoutPackage.name}
-              </h3>
-              <p className="mt-2 text-sm text-bone/60">
-                Full access to {checkoutPackage.chartCount} practice charts
-                {checkoutPackage.accessDays ? ` for ${checkoutPackage.accessDays} days` : ''} in the Codivia coding workspace.
-              </p>
-
-              <dl className="my-7 space-y-3 rounded-2xl border border-bone/10 bg-bone/[0.03] p-5 text-sm">
-                <div className="flex justify-between gap-4">
-                  <dt className="text-bone/50">Department</dt>
-                  <dd className="text-right font-medium">{checkoutPackage.department?.name || dept.name}</dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-bone/50">Charts</dt>
-                  <dd className="font-medium">{checkoutPackage.chartCount} hospital charts</dd>
-                </div>
-                <div className="flex justify-between gap-4 border-t border-bone/10 pt-3 text-base">
-                  <dt className="font-semibold">Total today</dt>
-                  <dd className="font-semibold text-accent">{checkoutPackage.formattedPrice}</dd>
-                </div>
-              </dl>
-
-              <button
-                type="button"
-                disabled={isCheckoutBusy || paymentsUnavailable || !onCheckout}
-                onClick={() => {
-                  setShowCheckoutModal(false)
-                  onCheckout?.(checkoutPackage)
-                }}
-                className="w-full rounded-full bg-accent py-4 text-sm font-semibold tracking-wide text-charcoal transition-colors hover:bg-bone disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-accent cursor-pointer"
-              >
-                {paymentsUnavailable
-                  ? 'Online payments opening soon'
-                  : isCheckoutBusy
-                    ? 'Payment in progress…'
-                    : `Pay ${checkoutPackage.formattedPrice} — UPI / Card`}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowCheckoutModal(false)}
-                className="mt-3 w-full rounded-full border border-bone/15 py-3 text-sm text-bone/70 transition hover:border-bone/40 hover:text-bone cursor-pointer"
-              >
-                Keep practising free charts
-              </button>
-              <p className="mt-5 flex items-center justify-center gap-2 text-[11px] text-bone/35">
-                <FaLock className="h-2.5 w-2.5" /> Payments by Razorpay · charts unlock instantly
-              </p>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   )
 }

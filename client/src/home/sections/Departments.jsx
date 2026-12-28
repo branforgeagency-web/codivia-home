@@ -83,7 +83,7 @@ export default function Departments({ onOpenDepartment }) {
               <MaskLines lines={['Choose your', <><span className="font-serif-display text-accent">specialty.</span></>]} />
             </h2>
             <Reveal className="mt-6 max-w-sm text-bone/60">
-              Every department is its own chart queue with its own code ranges. Open one to see its packs and start coding.
+              Every department is its own chart queue with its own code ranges. Open one to try it and start coding.
             </Reveal>
           </div>
           {/* the 3D tablet sits here */}

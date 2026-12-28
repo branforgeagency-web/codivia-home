@@ -35,7 +35,7 @@ export default function FooterCta({ onStartFree }) {
             </button>
           </Magnetic>
           <p className="max-w-sm text-bone/60">
-            Free to sign up. Code your first charts, see how scoring works, then pick the department pack that fits your
+            Free to sign up. Code your first charts, see how scoring works, then pick the chart pack that fits your
             goal.
           </p>
         </div>

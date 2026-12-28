@@ -26,6 +26,7 @@ export default function App() {
   const [hash, setHash] = useState(() => window.location.hash)
   const [authModal, setAuthModal] = useState({ isOpen: false, mode: AUTH_MODE.SIGN_IN })
   const [pendingDeptId, setPendingDeptId] = useState(null)
+  const [pendingPackage, setPendingPackage] = useState(null) // chosen before signing in
 
   useEffect(() => {
     const handleHashChange = () => setHash(window.location.hash)
@@ -42,14 +43,16 @@ export default function App() {
   const closeAuthModal = useCallback(() => {
     setAuthModal((current) => ({ ...current, isOpen: false }))
     setPendingDeptId(null)
+    setPendingPackage(null)
   }, [])
 
   const handleAuthenticated = useCallback(() => {
     setAuthModal((current) => ({ ...current, isOpen: false }))
+    if (pendingPackage) return // the purchase continues (effect below)
     const targetDept = pendingDeptId || DEFAULT_DEPARTMENT_ID
     setPendingDeptId(null)
     navigateToHash(`${DEPARTMENT_HASH_PREFIX}${targetDept}`)
-  }, [pendingDeptId])
+  }, [pendingDeptId, pendingPackage])
 
   const handleStartFree = useCallback(() => {
     if (isAuthenticated) {
@@ -82,7 +85,21 @@ export default function App() {
 
   const handleBackToHome = useCallback(() => navigateToHash(''), [])
 
-  const { buy: handleBuyPackage } = useCheckout({ onRequireAuth: openSignIn })
+  const requireAuthToBuy = useCallback(
+    (pkg) => {
+      setPendingPackage(pkg)
+      openSignIn()
+    },
+    [openSignIn]
+  )
+  const { buy: handleBuyPackage } = useCheckout({ onRequireAuth: requireAuthToBuy })
+
+  // Signed in to buy: carry on with the pack that was chosen.
+  useEffect(() => {
+    if (!isAuthenticated || !pendingPackage) return
+    setPendingPackage(null)
+    handleBuyPackage(pendingPackage)
+  }, [isAuthenticated, pendingPackage, handleBuyPackage])
 
   if (activeDeptId) {
     return (

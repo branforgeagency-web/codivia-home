@@ -34,27 +34,23 @@ export default function PackageCard({
   currency,
   isSelected = false,
   isProcessing = false,
-  isOwned = false,
   isUnavailable = false,
   disabled = false,
-  chartLabel,
   onSelect,
   onBuy,
 }) {
   const theme = themeFor(pkg.featured)
   const price = formatCurrency(pkg.price, currency)
   const hasDiscount = pkg.mrp !== null && pkg.mrp > pkg.price
-  // Packs are sold in full blocks of chartCount; none means there are not enough charts uploaded yet.
-  const hasCharts = (pkg.blockCount ?? 1) > 0
-  const buttonLabel = isOwned
-    ? 'Purchased ✓'
-    : isProcessing
-      ? 'Processing…'
-      : isUnavailable
-        ? 'Payments opening soon'
-        : !hasCharts
-          ? 'Charts coming soon'
-          : `${pkg.ctaLabel || 'Buy pack'} • ${price}`
+  // Sold only while there are enough charts uploaded to choose from.
+  const hasCharts = pkg.isAvailable !== false
+  const buttonLabel = isProcessing
+    ? 'Processing…'
+    : isUnavailable
+      ? 'Payments opening soon'
+      : !hasCharts
+        ? 'Charts coming soon'
+        : `${pkg.ctaLabel || 'Buy pack'} • ${price}`
 
   return (
     <motion.article
@@ -85,20 +81,9 @@ export default function PackageCard({
               </span>
             )}
           </div>
-          {(pkg.department?.name || pkg.levelLabel) && (
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              {pkg.department?.name && (
-                <span className={`text-[10px] font-mono font-bold uppercase tracking-widest ${theme.subtle}`}>
-                  {pkg.department.icon ? `${pkg.department.icon} ` : ''}{pkg.department.name}
-                </span>
-              )}
-              {pkg.levelLabel && (
-                <span className="rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-accent">
-                  {pkg.levelLabel}
-                </span>
-              )}
-            </div>
-          )}
+          <span className={`mt-1 block text-[10px] font-mono font-bold uppercase tracking-widest ${theme.subtle}`}>
+            Any department · any difficulty
+          </span>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-4xl sm:text-5xl font-semibold tracking-tight text-bone">{price}</span>
             {hasDiscount && (
@@ -114,7 +99,7 @@ export default function PackageCard({
               {pkg.chartCount.toLocaleString(currency?.locale)}
             </span>
             <span className={`text-xs sm:text-sm uppercase tracking-wider ${theme.countLabel}`}>
-              {chartLabel || 'Practice Charts'}
+              Practice Charts
             </span>
           </div>
           {(pkg.highlightNote || pkg.accessDays) && (
@@ -122,11 +107,9 @@ export default function PackageCard({
               {[pkg.highlightNote, pkg.accessDays ? `${pkg.accessDays}-day access` : null].filter(Boolean).join(' · ')}
             </span>
           )}
-          {pkg.availableCharts !== undefined && (
+          {!hasCharts && (
             <span className={`block text-[10px] font-mono font-bold mt-1 uppercase tracking-widest ${theme.subtle}`}>
-              {hasCharts
-                ? `${pkg.availableCharts.toLocaleString(currency?.locale)} charts ready · ${pkg.blockCount} ${pkg.blockCount === 1 ? 'pack' : 'packs'}`
-                : 'More charts coming soon'}
+              More charts coming soon
             </span>
           )}
         </div>
@@ -150,7 +133,7 @@ export default function PackageCard({
             event.stopPropagation()
             onBuy?.(pkg, currency)
           }}
-          disabled={disabled || isProcessing || isOwned || !hasCharts}
+          disabled={disabled || isProcessing || !hasCharts}
           aria-busy={isProcessing}
           className={`w-full flex items-center justify-center gap-2 rounded-full px-4 py-3.5 leading-tight text-sm font-semibold transition-colors duration-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${theme.button}`}
         >

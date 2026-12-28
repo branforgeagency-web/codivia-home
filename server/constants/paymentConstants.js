@@ -58,6 +58,7 @@ const GATEWAY_ID_PATTERNS = Object.freeze({
 const PAYMENT_ROUTE_PATHS = Object.freeze({
   BASE: '/payment',
   WEBHOOK: '/webhook',
+  INTEGRATION: '/integration', // server-to-server: the Codivia tool's checkout
 });
 
 // The stored value for a paid order stays 'captured' for compatibility with existing records.

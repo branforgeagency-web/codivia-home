@@ -1,5 +1,8 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
-const PHONE_PATTERN = /^\+?\d{7,15}$/
+// Same phone and password rules as the server and the Codivia tool.
+const PHONE_PATTERN = /^(?:\+91|91|0)?[6-9]\d{9}$/
+const STRONG_PASSWORD = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).+$/
+const PASSWORD_MAX_BYTES = 72
 
 export const validateEmail = (email) => {
   const value = email.trim()
@@ -11,9 +14,9 @@ export const validateEmail = (email) => {
 export const validateNewPassword = (password) => {
   if (!password) return 'Password is required.'
   if (password.length < 8) return 'Password must be at least 8 characters.'
-  if (password.length > 128) return 'Password cannot exceed 128 characters.'
-  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
-    return 'Password must contain at least one letter and one number.'
+  if (new TextEncoder().encode(password).length > PASSWORD_MAX_BYTES) return `Password cannot exceed ${PASSWORD_MAX_BYTES} characters.`
+  if (!STRONG_PASSWORD.test(password)) {
+    return 'Use an uppercase letter, a lowercase letter, a number and a special character.'
   }
   return null
 }
@@ -27,9 +30,9 @@ export const validateName = (name) => {
 }
 
 export const validatePhone = (phone) => {
-  const value = phone.replace(/[\s-]/g, '')
-  if (!value) return null
-  return PHONE_PATTERN.test(value) ? null : 'Please enter a valid phone number.'
+  const value = phone.replace(/[\s()-]/g, '')
+  if (!value) return 'Phone is required.'
+  return PHONE_PATTERN.test(value) ? null : 'Enter a valid 10-digit Indian mobile number (starts with 6, 7, 8 or 9).'
 }
 
 const collectErrors = (checks) =>

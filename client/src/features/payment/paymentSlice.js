@@ -1,4 +1,4 @@
-import { createSelector, createSlice } from '@reduxjs/toolkit'
+import { createSlice } from '@reduxjs/toolkit'
 import { BUSY_CHECKOUT_STATUSES, CHECKOUT_STATUS } from './paymentConstants.js'
 
 const LOAD_STATUS = Object.freeze({ IDLE: 'idle', LOADING: 'loading', SUCCEEDED: 'succeeded', FAILED: 'failed' })
@@ -15,7 +15,8 @@ const initialCheckout = {
 
 const initialState = {
   enabled: null,
-  blockPicker: null,
+  appUrl: null, // the Codivia workspace, where charts are chosen
+  purchaseDialog: null, // the package being bought: { id, name }
   checkout: initialCheckout,
   purchases: { items: [], status: LOAD_STATUS.IDLE, error: null },
 }
@@ -26,13 +27,14 @@ const paymentSlice = createSlice({
   reducers: {
     paymentConfigLoaded(state, { payload }) {
       state.enabled = payload.enabled
+      if (payload.appUrl !== undefined) state.appUrl = payload.appUrl
     },
 
-    blockPickerOpened(state, { payload }) {
-      state.blockPicker = { packageId: payload.id, packageName: payload.name }
+    purchaseDialogOpened(state, { payload }) {
+      state.purchaseDialog = { id: payload.id, name: payload.name }
     },
-    blockPickerClosed(state) {
-      state.blockPicker = null
+    purchaseDialogClosed(state) {
+      state.purchaseDialog = null
     },
 
     checkoutPreparing(state, { payload }) {
@@ -98,16 +100,17 @@ const paymentSlice = createSlice({
       state.purchases.error = payload
     },
 
-    paymentReset() {
-      return initialState
+    // Signed out: the settings are the same for everyone and stay.
+    paymentReset(state) {
+      return { ...initialState, enabled: state.enabled, appUrl: state.appUrl }
     },
   },
 })
 
 export const {
   paymentConfigLoaded,
-  blockPickerOpened,
-  blockPickerClosed,
+  purchaseDialogOpened,
+  purchaseDialogClosed,
   checkoutPreparing,
   checkoutOrderReady,
   checkoutVerifying,
@@ -134,11 +137,7 @@ export const selectCheckoutStatus = (state) => selectCheckout(state).status
 export const selectIsCheckoutBusy = (state) => BUSY_CHECKOUT_STATUSES.includes(selectCheckoutStatus(state))
 export const selectActiveCheckoutPackageId = (state) =>
   selectIsCheckoutBusy(state) ? selectCheckout(state).packageId : null
-export const selectBlockPicker = (state) => selectPaymentState(state).blockPicker
+export const selectPurchaseDialog = (state) => selectPaymentState(state).purchaseDialog
+export const selectAppUrl = (state) => selectPaymentState(state).appUrl
 export const selectPaymentsEnabled = (state) => selectPaymentState(state).enabled
 export const selectPurchases = (state) => selectPaymentState(state).purchases.items
-
-export const selectOwnedPackageIds = createSelector(
-  [selectPurchases],
-  (purchases) => new Set(purchases.filter((purchase) => purchase.isActive).map((purchase) => purchase.packageId))
-)
