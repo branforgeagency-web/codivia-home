@@ -1,10 +1,9 @@
 const env = require('../config/env');
 const Payment = require('../models/Payment');
-const Package = require('../models/Package');
 const WebhookEvent = require('../models/WebhookEvent');
 const ApiError = require('../utils/ApiError');
 const ERROR_CODES = require('../constants/errorCodes');
-const { PACKAGE_STATUS } = require('../constants/packageConstants');
+
 const {
   PAYMENT_STATUS,
   OPEN_PAYMENT_STATUSES,
@@ -19,7 +18,9 @@ const {
   toPublicStatus,
 } = require('../constants/paymentConstants');
 const gateway = require('./razorpayGateway');
-const { resolvePurchasableBlock } = require('./chartBlockService');
+const { getPurchasablePackage } = require('./packageService');
+const { priceWithCoupon, assertWithinLimits } = require('./couponService');
+const { notifyPurchases, notifyPaymentFailed } = require('./toolService');
 const { randomToken, sha256Hex } = require('../utils/cryptoUtils');
 
 const MS_PER_SECOND = 1000;
@@ -35,8 +36,8 @@ const toSubunits = (amount) => Math.round(Number(amount) * GATEWAY_LIMITS.CURREN
 const fromSubunits = (subunits) => Number(subunits) / GATEWAY_LIMITS.CURRENCY_SUBUNIT_FACTOR;
 const expectedSubunits = (payment) => payment.amountSubunits ?? toSubunits(payment.amount);
 
-// One open order per user + package + chart block.
-const buildOpenOrderKey = (userId, packageId, chartStart) => `${userId}:${packageId}:${chartStart}`;
+// One open order per user + item (a package).
+const buildOpenOrderKey = (userId, itemKey) => `${userId}:${itemKey}`;
 
 const buildReceipt = () =>
   `${env.payment.receiptPrefix}_${Date.now().toString(36)}${randomToken(6)}`.slice(0, GATEWAY_LIMITS.RECEIPT_MAX_LENGTH);
@@ -52,7 +53,7 @@ const clip = (value) =>
 const reload = (payment) => Payment.findById(payment._id);
 
 const alreadyPurchasedError = () =>
-  ApiError.conflict('You already own these charts. They are available in your workspace.', ERROR_CODES.ALREADY_PURCHASED);
+  ApiError.conflict('Your earlier payment for this went through. Your charts are ready in Codivia.', ERROR_CODES.ALREADY_PURCHASED);
 
 const paymentInProgressError = () =>
   ApiError.conflict(
@@ -62,11 +63,6 @@ const paymentInProgressError = () =>
 
 /* --------------------------------------------------------------------- DTOs */
 
-const toChartRange = (snapshot) => ({
-  level: snapshot?.level || null,
-  chartStart: snapshot?.chartStart ?? null,
-  chartEnd: snapshot?.chartEnd ?? null,
-});
 
 const toPaymentDTO = (payment) => {
   const isPaid = payment.status === PAYMENT_STATUS.PAID;
@@ -76,8 +72,10 @@ const toPaymentDTO = (payment) => {
     paid: isPaid,
     packageId: payment.package ? payment.package.toString() : null,
     packageName: payment.packageSnapshot?.name || null,
-    ...toChartRange(payment.packageSnapshot),
+    chartCount: payment.packageSnapshot?.chartCount ?? null,
     amount: fromSubunits(expectedSubunits(payment)),
+    discount: payment.coupon?.discount || 0,
+    couponCode: payment.coupon?.code || null,
     currency: payment.currency,
     paymentId: isPaid ? payment.paymentId : null,
     paidAt: payment.paidAt,
@@ -90,13 +88,7 @@ const toPaymentDTO = (payment) => {
 };
 
 const describePurchase = (snapshot) =>
-  [
-    snapshot?.name,
-    snapshot?.chartStart ? `Charts ${snapshot.chartStart}–${snapshot.chartEnd}` : null,
-    snapshot?.chartCount ? `${snapshot.chartCount} practice charts` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  [snapshot?.name, snapshot?.chartCount ? `${snapshot.chartCount} practice charts` : null].filter(Boolean).join(' · ');
 
 const toCheckoutDTO = (payment, user) => {
   const secondsLeft = payment.expiresAt
@@ -115,18 +107,16 @@ const toCheckoutDTO = (payment, user) => {
       image: env.payment.logoUrl || null,
       themeColor: env.payment.themeColor,
       timeoutSeconds: Math.max(MIN_CHECKOUT_TIMEOUT_SECONDS, secondsLeft),
-      prefill: { name: user.name || '', email: user.email || '', contact: user.phone || '' },
+      prefill: { name: user.name || '', email: user.email || '', contact: (user.phone || '').replace(/\s/g, '') },
     },
   };
 };
 
 const toPurchaseDTO = (payment, now = Date.now()) => ({
   orderId: payment.orderId,
-  packageId: payment.package.toString(),
+  packageId: payment.package ? payment.package.toString() : null,
   packageName: payment.packageSnapshot?.name || null,
-  dept: payment.packageSnapshot?.dept || null,
   chartCount: payment.packageSnapshot?.chartCount ?? null,
-  ...toChartRange(payment.packageSnapshot),
   amount: fromSubunits(expectedSubunits(payment)),
   currency: payment.currency,
   paidAt: payment.paidAt,
@@ -149,16 +139,41 @@ const findOwnedPayment = async (userId, orderId) => {
   return payment;
 };
 
-const loadPurchasablePackage = async (packageId) => {
-  const pkg = await Package.findOne({ _id: packageId, status: PACKAGE_STATUS.ACTIVE, deletedAt: null }).lean();
-  if (!pkg) throw ApiError.notFound('This package is no longer available.', ERROR_CODES.PACKAGE_NOT_FOUND);
+// What is being bought: a package, priced from our database. The snapshot has no department: the tool turns it into charts the student can use.
+const loadItem = async ({ packageId }) => {
+  if (!packageId) throw ApiError.badRequest('Package is required.', ERROR_CODES.VALIDATION_FAILED);
+  const pkg = await getPurchasablePackage(packageId);
+  return {
+    key: pkg._id.toString(),
+    packageId: pkg._id,
+    purpose: PAYMENT_PURPOSE.PACKAGE_PURCHASE,
+    snapshot: { name: pkg.name, chartCount: pkg.chartCount, accessDays: pkg.accessDays, price: pkg.price },
+  };
+};
 
-  const amountSubunits = toSubunits(pkg.price);
-  if (!Number.isSafeInteger(amountSubunits) || amountSubunits < GATEWAY_LIMITS.MIN_AMOUNT_SUBUNITS) {
-    log('error', 'Package has an invalid price and cannot be sold', { packageId: String(packageId), price: pkg.price });
+// The item with its final price: { key, packageId, purpose, snapshot, price, discount, amount, coupon, amountSubunits }.
+const priceItem = async ({ user, packageId, couponCode }) => {
+  const item = await loadItem({ packageId });
+  if (!(toSubunits(item.snapshot.price) >= GATEWAY_LIMITS.MIN_AMOUNT_SUBUNITS)) {
+    log('error', 'Item has an invalid price and cannot be sold', { item: item.key, price: item.snapshot.price });
     throw ApiError.badRequest('This package cannot be purchased right now.', ERROR_CODES.PACKAGE_NOT_PURCHASABLE);
   }
-  return { pkg, amountSubunits };
+  const priced = await priceWithCoupon({ price: item.snapshot.price, code: couponCode, userId: user._id });
+  return { ...item, ...priced, amountSubunits: toSubunits(priced.amount) };
+};
+
+const getQuote = async (request) => {
+  const { snapshot, price, discount, amount, coupon } = await priceItem(request);
+  return {
+    name: snapshot.name,
+    chartCount: snapshot.chartCount,
+    accessDays: snapshot.accessDays,
+    price,
+    discount,
+    amount,
+    couponCode: coupon ? coupon.code : null,
+    currency: env.payment.currency,
+  };
 };
 
 /* ------------------------------------------------------- state transitions */
@@ -213,7 +228,10 @@ const settleCaptured = async (payment, gatewayPayment, source) => {
     { new: true }
   );
 
-  if (updated) log('info', 'Payment captured', { orderId: payment.orderId, paymentId: gatewayPayment.id, source });
+  if (updated) {
+    log('info', 'Payment captured', { orderId: payment.orderId, paymentId: gatewayPayment.id, source });
+    notifyPurchases(updated.user); // charts and confirmation email; not awaited
+  }
   return updated || reload(payment);
 };
 
@@ -225,6 +243,31 @@ const markProcessing = async (payment, paymentId) => {
   );
   if (updated) log('warn', 'Payment awaiting confirmation', { orderId: payment.orderId, paymentId });
   return updated || reload(payment);
+};
+
+// Emails the student about a failed payment: once per order, however many cards they try, and only for a
+// failure Razorpay itself reports. Not awaited by callers, never throws.
+const noticeFailure = async (payment, gatewayPayment) => {
+  try {
+    const claimed = await Payment.updateOne(
+      { _id: payment._id, status: PAYMENT_STATUS.CREATED, failureNotice: null },
+      {
+        $set: {
+          failureNotice: {
+            paymentId: gatewayPayment.id,
+            method: gatewayPayment.method || null,
+            reason: clip(gatewayPayment.error_description),
+            at: gatewayPayment.created_at ? new Date(gatewayPayment.created_at * MS_PER_SECOND) : new Date(),
+          },
+        },
+      }
+    );
+    if (!claimed.modifiedCount) return;
+    const delivered = await notifyPaymentFailed(payment.user, payment.orderId);
+    if (!delivered) await Payment.updateOne({ _id: payment._id }, { $unset: { failureNotice: 1 } }); // the next check tries again
+  } catch (error) {
+    log('error', 'Failed payment notice was not sent', { orderId: payment.orderId, error: error.message });
+  }
 };
 
 const recordFailedAttempt = async (payment, gatewayPayment) => {
@@ -245,6 +288,7 @@ const recordFailedAttempt = async (payment, gatewayPayment) => {
     update.$set.paymentId = null;
   }
   await Payment.updateOne({ _id: payment._id, status: { $in: OPEN_PAYMENT_STATUSES } }, update);
+  noticeFailure(payment, gatewayPayment);
   return reload(payment);
 };
 
@@ -335,6 +379,11 @@ const reconcileWithGateway = async (payment, { force = false } = {}) => {
     if (isProcessingStale(payment)) return reopenStaleProcessing(payment);
   }
 
+  const [lastFailed] = items
+    .filter((item) => item.status === GATEWAY_PAYMENT_STATUS.FAILED)
+    .sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
+  if (lastFailed) noticeFailure(payment, lastFailed);
+
   return reload(payment);
 };
 
@@ -357,25 +406,42 @@ const expireIfUnpaid = async (payment, reason) => {
 
 /* ---------------------------------------------------------------- checkout */
 
+// Is this open order for exactly what the student is buying now?
+const isSameOrder = (payment, item) =>
+  expectedSubunits(payment) === item.amountSubunits &&
+  payment.currency === env.payment.currency &&
+  (payment.coupon?.code || null) === (item.coupon?.code || null) &&
+  payment.packageSnapshot?.chartCount === item.snapshot.chartCount &&
+  payment.packageSnapshot?.accessDays === item.snapshot.accessDays &&
+  !payment.packageSnapshot?.dept; // else opened before packs were sold by count
+
 // Returns a reusable open order, or null after safely closing a stale one.
-const resolveExistingOpenOrder = async (existing, amountSubunits) => {
+const resolveExistingOpenOrder = async (existing, item) => {
   const current = await reconcileQuietly(existing, { force: existing.status === PAYMENT_STATUS.PROCESSING });
 
   if (current.status === PAYMENT_STATUS.PAID) throw alreadyPurchasedError();
   if (current.status === PAYMENT_STATUS.PROCESSING) throw paymentInProgressError();
   if (current.status !== PAYMENT_STATUS.CREATED) return null;
 
-  const priceUnchanged = expectedSubunits(current) === amountSubunits && current.currency === env.payment.currency;
-  if (!isExpired(current) && priceUnchanged) return current;
+  const unchanged = isSameOrder(current, item);
+  if (!isExpired(current) && unchanged) return current;
 
   // Before abandoning the old order, confirm with the gateway that it was never paid (throws if unreachable).
-  const closed = await expireIfUnpaid(current, priceUnchanged ? ERROR_CODES.ORDER_EXPIRED : 'PRICE_CHANGED');
+  const closed = await expireIfUnpaid(current, unchanged ? ERROR_CODES.ORDER_EXPIRED : 'ORDER_CHANGED');
   if (closed.status === PAYMENT_STATUS.PAID) throw alreadyPurchasedError();
   if (closed.status === PAYMENT_STATUS.PROCESSING) throw paymentInProgressError();
   return null;
 };
 
-const createGatewayOrder = async ({ user, pkg, block, amountSubunits, openOrderKey }) => {
+// The student's other unpaid orders with this coupon: closed, so a limited coupon is used once.
+const closeOtherCouponOrders = async (coupon, userId, openOrderKey) => {
+  const others = await Payment.find({ user: userId, 'coupon.id': coupon._id, status: PAYMENT_STATUS.CREATED, openOrderKey: { $ne: openOrderKey } });
+  for (const other of others) await expireIfUnpaid(other, 'COUPON_MOVED');
+  if (others.length) await assertWithinLimits(coupon, userId); // one of them may turn out to be paid
+};
+
+const createGatewayOrder = async ({ user, item, openOrderKey }) => {
+  const { amountSubunits, coupon } = item;
   const currency = env.payment.currency;
   const receipt = buildReceipt();
 
@@ -385,9 +451,10 @@ const createGatewayOrder = async ({ user, pkg, block, amountSubunits, openOrderK
     receipt,
     notes: {
       userId: user._id.toString(),
-      packageId: pkg._id.toString(),
-      chartRange: `${pkg.dept}:${block.level}:${block.start}-${block.end}`,
-      purpose: PAYMENT_PURPOSE.PACKAGE_PURCHASE,
+      item: item.key,
+      charts: String(item.snapshot.chartCount),
+      ...(coupon ? { coupon: coupon.code } : {}),
+      purpose: item.purpose,
     },
   });
 
@@ -402,26 +469,19 @@ const createGatewayOrder = async ({ user, pkg, block, amountSubunits, openOrderK
     throw ApiError.badGateway('The payment service returned an invalid order. Please try again.');
   }
 
+  let payment;
   try {
-    return await Payment.create({
+    payment = await Payment.create({
       user: user._id,
-      package: pkg._id,
-      packageSnapshot: {
-        name: pkg.name,
-        dept: pkg.dept,
-        chartCount: pkg.chartCount,
-        level: block.level,
-        chartStart: block.start,
-        chartEnd: block.end,
-        accessDays: pkg.accessDays,
-        price: pkg.price,
-      },
+      package: item.packageId,
+      packageSnapshot: item.snapshot,
+      ...(coupon ? { coupon: { id: coupon._id, code: coupon.code, price: item.price, discount: item.discount } } : {}),
       orderId: order.id,
       amount: fromSubunits(amountSubunits),
       amountSubunits,
       currency,
       status: PAYMENT_STATUS.CREATED,
-      purpose: PAYMENT_PURPOSE.PACKAGE_PURCHASE,
+      purpose: item.purpose,
       receipt,
       openOrderKey,
       expiresAt: new Date(Date.now() + env.payment.orderTtlMinutes * MS_PER_MINUTE),
@@ -430,41 +490,51 @@ const createGatewayOrder = async ({ user, pkg, block, amountSubunits, openOrderK
     // A concurrent request (double click, second tab) created the open order first: hand back that one.
     if (isDuplicateKeyError(error, 'openOrderKey')) {
       const winner = await Payment.findOne({ openOrderKey });
-      if (winner) return winner;
+      if (winner && isSameOrder(winner, item)) return winner;
+      if (winner) throw paymentInProgressError();
     }
     throw error;
   }
+
+  // Checked again now that this order is counted: two students taking the last use at the same moment.
+  if (coupon) {
+    try {
+      await assertWithinLimits(coupon, user._id, { exceptPaymentId: payment._id, countOwnOpen: true });
+    } catch (error) {
+      await expireOrder(payment, ERROR_CODES.COUPON_INVALID);
+      throw error;
+    }
+  }
+  return payment;
 };
 
-// Concurrent requests for the same user + package on this instance share one in-flight call. Across instances,
+// Identical requests from one user on this instance share one in-flight call. Across instances,
 // the unique openOrderKey index remains the guarantee; this only avoids creating unused gateway orders.
 const inFlightCheckouts = new Map();
 
-const createCheckoutOrder = ({ user, packageId, chartStart }) => {
-  const key = buildOpenOrderKey(user._id, packageId, chartStart);
+const createCheckoutOrder = (request) => {
+  const { user, packageId, couponCode } = request;
+  const key = [user._id, packageId, couponCode || ''].join(':');
   if (!inFlightCheckouts.has(key)) {
-    inFlightCheckouts.set(
-      key,
-      prepareCheckoutOrder({ user, packageId, chartStart }).finally(() => inFlightCheckouts.delete(key))
-    );
+    inFlightCheckouts.set(key, prepareCheckoutOrder(request).finally(() => inFlightCheckouts.delete(key)));
   }
   return inFlightCheckouts.get(key);
 };
 
-const prepareCheckoutOrder = async ({ user, packageId, chartStart }) => {
+const prepareCheckoutOrder = async (request) => {
   gateway.assertConfigured();
 
-  const { pkg, amountSubunits } = await loadPurchasablePackage(packageId);
-  const block = await resolvePurchasableBlock({ userId: user._id, pkg, chartStart });
-
-  const openOrderKey = buildOpenOrderKey(user._id, pkg._id, block.start);
+  const { user } = request;
+  const item = await priceItem(request);
+  const openOrderKey = buildOpenOrderKey(user._id, item.key);
   const existing = await Payment.findOne({ openOrderKey });
   if (existing) {
-    const reusable = await resolveExistingOpenOrder(existing, amountSubunits);
+    const reusable = await resolveExistingOpenOrder(existing, item);
     if (reusable) return toCheckoutDTO(reusable, user);
   }
+  if (item.coupon) await closeOtherCouponOrders(item.coupon, user._id, openOrderKey);
 
-  const payment = await createGatewayOrder({ user, pkg, block, amountSubunits, openOrderKey });
+  const payment = await createGatewayOrder({ user, item, openOrderKey });
   return toCheckoutDTO(payment, user);
 };
 
@@ -542,7 +612,7 @@ const recordCheckoutAttempt = async ({ user, orderId, outcome, code, reason }) =
 };
 
 const listPurchases = async ({ user }) => {
-  const payments = await Payment.find({ user: user._id, status: PAYMENT_STATUS.PAID, package: { $ne: null } })
+  const payments = await Payment.find({ user: user._id, status: PAYMENT_STATUS.PAID })
     .sort({ paidAt: -1 })
     .lean();
   const now = Date.now();
@@ -561,6 +631,7 @@ const applyRefund = async (payment, gatewayPayment) => {
     { _id: payment._id, status: PAYMENT_STATUS.PAID },
     { $set: { status: PAYMENT_STATUS.REFUNDED, refundedAt: new Date() } }
   );
+  notifyPurchases(payment.user); // closes the charts
   log('info', 'Payment refunded', { orderId: payment.orderId });
 };
 
@@ -653,6 +724,7 @@ const reconcileStalePayments = async () => {
 const ensureIndexes = () => Promise.all([Payment.init(), WebhookEvent.init()]);
 
 module.exports = {
+  getQuote,
   createCheckoutOrder,
   verifyCheckoutPayment,
   getOrderStatus,

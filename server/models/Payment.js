@@ -16,12 +16,19 @@ const packageSnapshotSchema = new mongoose.Schema(
     name: String,
     dept: String,
     chartCount: Number,
+    // dept, level, chartStart, chartEnd: only on packs sold before 2026-12-28 (one department, fixed charts).
     level: String,
     chartStart: Number,
     chartEnd: Number,
     accessDays: Number,
     price: Number,
   },
+  { _id: false }
+);
+
+// The coupon as it was when the order was made. price = before, discount = taken off (rupees).
+const couponSnapshotSchema = new mongoose.Schema(
+  { id: ObjectId, code: String, price: Number, discount: Number },
   { _id: false }
 );
 
@@ -35,11 +42,18 @@ const attemptSchema = new mongoose.Schema(
   { _id: false }
 );
 
+// The failed payment the student was emailed about; the tool reads it to write that email.
+const failureNoticeSchema = new mongoose.Schema(
+  { paymentId: String, method: String, reason: String, at: Date },
+  { _id: false }
+);
+
 const paymentSchema = new mongoose.Schema(
   {
     user: { type: ObjectId, ref: 'User', required: true },
     package: { type: ObjectId, ref: 'Package', default: null },
     packageSnapshot: { type: packageSnapshotSchema, default: undefined },
+    coupon: { type: couponSnapshotSchema, default: undefined },
 
     orderId: { type: String, required: true, unique: true },
     paymentId: { type: String, default: null },
@@ -70,6 +84,7 @@ const paymentSchema = new mongoose.Schema(
     invalidSignatureCount: { type: Number, default: 0 },
     lastAttempt: { type: attemptSchema, default: undefined },
     failureReason: { type: String, default: null },
+    failureNotice: { type: failureNoticeSchema, default: undefined }, // set once per order
 
     notes: { type: Map, of: String, default: {} },
   },
@@ -80,5 +95,6 @@ paymentSchema.index({ openOrderKey: 1 }, { unique: true, ...ONLY_WHEN_STRING('op
 paymentSchema.index({ paymentId: 1 }, { unique: true, ...ONLY_WHEN_STRING('paymentId') });
 paymentSchema.index({ user: 1, status: 1, package: 1 });
 paymentSchema.index({ status: 1, expiresAt: 1 });
+paymentSchema.index({ 'coupon.id': 1, status: 1 }, { partialFilterExpression: { 'coupon.id': { $exists: true } } });
 
 module.exports = mongoose.model('Payment', paymentSchema, COLLECTIONS.PAYMENTS);

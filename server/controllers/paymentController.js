@@ -1,5 +1,5 @@
 ﻿const paymentService = require('../services/paymentService');
-const packageService = require('../services/packageService');
+const env = require('../config/env');
 const gateway = require('../services/razorpayGateway');
 const asyncHandler = require('../utils/asyncHandler');
 const HTTP_STATUS = require('../constants/httpStatus');
@@ -13,15 +13,21 @@ const sendNoStore = (res, options) => {
   return sendSuccess(res, options);
 };
 
-const getConfig = (req, res) =>
-  sendNoStore(res, { message: 'Payment configuration loaded.', data: { enabled: gateway.isConfigured() } });
+const getConfig = (req, res) => {
+  const { appUrl, chooseChartsPath } = env.tool;
+  return sendNoStore(res, {
+    message: 'Payment configuration loaded.',
+    data: { enabled: gateway.isConfigured(), appUrl: appUrl ? appUrl + chooseChartsPath : null },
+  });
+};
+
+const getQuote = asyncHandler(async (req, res) => {
+  const quote = await paymentService.getQuote({ user: req.user, ...req.validated });
+  return sendNoStore(res, { message: 'Price loaded.', data: { quote } });
+});
 
 const createOrder = asyncHandler(async (req, res) => {
-  const data = await paymentService.createCheckoutOrder({
-    user: req.user,
-    packageId: req.validated.packageId,
-    chartStart: req.validated.chartStart,
-  });
+  const data = await paymentService.createCheckoutOrder({ user: req.user, ...req.validated });
   return sendNoStore(res, { statusCode: HTTP_STATUS.CREATED, message: 'Checkout order ready.', data });
 });
 
@@ -52,10 +58,6 @@ const listPurchases = asyncHandler(async (req, res) => {
   return sendNoStore(res, { message: 'Purchases loaded.', data: { purchases } });
 });
 
-const getPackageBlocks = asyncHandler(async (req, res) => {
-  const data = await packageService.getPackageBlocks({ userId: req.user._id, packageId: req.validated.packageId });
-  return sendNoStore(res, { message: 'Chart blocks loaded.', data });
-});
 
 const handleWebhook = asyncHandler(async (req, res) => {
   const result = await paymentService.handleWebhook({
@@ -68,11 +70,11 @@ const handleWebhook = asyncHandler(async (req, res) => {
 
 module.exports = {
   getConfig,
+  getQuote,
   createOrder,
   verifyPayment,
   getOrderStatus,
   recordAttempt,
   listPurchases,
-  getPackageBlocks,
   handleWebhook,
 };

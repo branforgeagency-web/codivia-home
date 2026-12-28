@@ -2,6 +2,7 @@ const COLLECTIONS = Object.freeze({
   USERS: 'users',
   COUNTERS: 'counters',
   PACKAGES: 'packages',
+  COUPONS: 'coupons',
   DEPARTMENTS: 'departments',
   CHARTS: 'charts',
   REFRESH_TOKENS: 'home_refresh_tokens',

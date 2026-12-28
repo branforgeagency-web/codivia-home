@@ -20,13 +20,13 @@ const registerSchema = {
       rules.required('Password'),
       rules.string('Password'),
       rules.minLength('Password', 8),
-      rules.maxLength('Password', 128),
+      rules.maxBytes('Password', 72),
       rules.strongPassword(),
     ],
   },
   phone: {
-    rules: [rules.string('Phone'), rules.phone()],
-    sanitize: (value) => (optionalTrimmed(value) ? String(value).replace(/[\s-]/g, '') : null),
+    rules: [rules.required('Phone'), rules.string('Phone'), rules.phone()],
+    sanitize: rules.formatPhone,
   },
   organization: {
     rules: [rules.string('Organization'), rules.maxLength('Organization', 150)],

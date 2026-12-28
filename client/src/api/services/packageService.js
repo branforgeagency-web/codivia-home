@@ -5,12 +5,6 @@ export const DEFAULT_CURRENCY = Object.freeze({ code: 'INR', symbol: '₹', loca
 
 const PUBLIC = { withAuth: false }
 
-const buildQuery = (params) => {
-  const query = new URLSearchParams(
-    Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== '')
-  ).toString()
-  return query ? `?${query}` : ''
-}
 
 const toListResult = (body) => ({
   results: body.results || [],
@@ -19,14 +13,5 @@ const toListResult = (body) => ({
 })
 
 export const packageService = {
-  list: ({ dept } = {}) =>
-    http.get(`${ENDPOINTS.PACKAGES.LIST}${buildQuery({ dept })}`, PUBLIC).then(toListResult),
-
-  listDepartments: () => http.get(ENDPOINTS.PACKAGES.DEPARTMENTS, PUBLIC).then(toListResult),
-
-  listByDepartment: (deptId) =>
-    http.get(ENDPOINTS.PACKAGES.DEPARTMENT(deptId), PUBLIC).then((body) => ({
-      ...toListResult(body),
-      department: body.department || null,
-    })),
+  list: () => http.get(ENDPOINTS.PACKAGES.LIST, PUBLIC).then(toListResult),
 }

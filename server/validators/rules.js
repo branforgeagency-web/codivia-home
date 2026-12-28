@@ -16,19 +16,28 @@ const maxLength = (label, max) => (value) =>
 const email = () => (value) =>
   isBlank(value) || EMAIL_PATTERN.test(String(value).trim()) ? null : 'Please provide a valid email address.';
 
-const strongPassword = () => (value) => {
-  if (isBlank(value)) return null;
-  const text = String(value);
-  if (!/[A-Za-z]/.test(text) || !/\d/.test(text)) {
-    return 'Password must contain at least one letter and one number.';
-  }
-  return null;
-};
-
-const phone = () => (value) =>
-  isBlank(value) || /^\+?\d{7,15}$/.test(String(value).replace(/[\s-]/g, ''))
+// Same password and phone rules as the Codivia tool: one account works in both.
+const STRONG_PASSWORD = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).+$/;
+const strongPassword = () => (value) =>
+  isBlank(value) || STRONG_PASSWORD.test(String(value))
     ? null
-    : 'Please provide a valid phone number.';
+    : 'Password must include an uppercase letter, a lowercase letter, a number and a special character.';
+
+// bcrypt reads only the first 72 bytes.
+const maxBytes = (label, max) => (value) =>
+  isBlank(value) || Buffer.byteLength(String(value), 'utf8') <= max ? null : `${label} cannot exceed ${max} characters.`;
+
+const PHONE_INDIA = /^(?:\+91|91|0)?([6-9]\d{9})$/;
+const phoneDigits = (value) => (PHONE_INDIA.exec(String(value ?? '').replace(/[\s()-]/g, '')) || [])[1] || null;
+const phone = () => (value) =>
+  isBlank(value) || phoneDigits(value)
+    ? null
+    : 'Enter a valid 10-digit Indian mobile number (starts with 6, 7, 8 or 9).';
+// Stored in one format: "+91 98765 43210".
+const formatPhone = (value) => {
+  const digits = phoneDigits(value);
+  return digits ? `+91 ${digits.slice(0, 5)} ${digits.slice(5)}` : null;
+};
 
 const boolean = (label) => (value) =>
   value === undefined || typeof value === 'boolean' ? null : `${label} must be true or false.`;
@@ -50,8 +59,10 @@ module.exports = {
   minLength,
   maxLength,
   email,
+  maxBytes,
   strongPassword,
   phone,
+  formatPhone,
   boolean,
   oneOf,
 };

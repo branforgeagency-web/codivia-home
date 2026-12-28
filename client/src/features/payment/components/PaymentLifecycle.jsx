@@ -1,13 +1,13 @@
 import { usePaymentLifecycle } from '../hooks/usePaymentLifecycle.js'
 import PaymentStatusModal from './PaymentStatusModal.jsx'
-import ChartBlockPicker from './ChartBlockPicker.jsx'
+import PurchaseDialog from './PurchaseDialog.jsx'
 
 // Mount once, inside both the Redux and Auth providers.
 export default function PaymentLifecycle() {
   usePaymentLifecycle()
   return (
     <>
-      <ChartBlockPicker />
+      <PurchaseDialog />
       <PaymentStatusModal />
     </>
   )

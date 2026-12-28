@@ -272,7 +272,7 @@ const handleStartError = async (dispatch, error) => {
 
 export const startCheckout = createAsyncThunk(
   'payment/startCheckout',
-  async ({ pkg, chartStart, userId }, { dispatch }) => {
+  async ({ pkg, couponCode, userId }, { dispatch }) => {
     dispatch(checkoutPreparing({ packageId: pkg.id, packageName: pkg.name }))
 
     if (isOffline()) {
@@ -283,7 +283,7 @@ export const startCheckout = createAsyncThunk(
     let Razorpay
     let order
     try {
-      ;[Razorpay, order] = await Promise.all([loadRazorpay(), paymentService.createOrder(pkg.id, chartStart)])
+      ;[Razorpay, order] = await Promise.all([loadRazorpay(), paymentService.createOrder(pkg.id, couponCode)])
     } catch (error) {
       await handleStartError(dispatch, error)
       return

@@ -111,8 +111,9 @@ Token model:
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| GET | `/api/v1/payment/config` | Public | `{ enabled }`: whether Razorpay keys are configured |
-| POST | `/api/v1/payment/orders` | Bearer | `{ packageId }` → Razorpay checkout options. Price is read from the `packages` collection, never from the client |
+| GET | `/api/v1/payment/config` | Public | `{ enabled, appUrl }`: whether Razorpay keys are configured, and the Codivia page where buyers choose their charts |
+| POST | `/api/v1/payment/quote` | Bearer | `{ packageId, couponCode? }` → price, discount and amount to pay |
+| POST | `/api/v1/payment/orders` | Bearer | `{ packageId, couponCode? }` → Razorpay checkout options. Price is read from the `packages` collection, never from the client |
 | POST | `/api/v1/payment/verify` | Bearer | `{ orderId, paymentId, signature }` from Checkout. `200` paid, `202` still confirming |
 | GET | `/api/v1/payment/orders/:orderId` | Bearer | Order status; re-checks with Razorpay while unsettled |
 | POST | `/api/v1/payment/orders/:orderId/attempts` | Bearer | `{ outcome: dismissed\|failed, code?, reason? }`: informational, also re-checks with Razorpay |
@@ -121,8 +122,12 @@ Token model:
 
 Setup: set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` (see `.env.example`). Without keys the API starts normally and payment endpoints return `503 PAYMENT_NOT_CONFIGURED`. In the Razorpay Dashboard, enable **auto-capture** and add a webhook to `/api/v1/payment/webhook` for `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`. The client gets the key id from the order response; it is not set in the client.
 
+**Codivia tool**: the same endpoints are served under `/api/v1/payment/integration` for the tool's server (`x-api-key` = `CODIVIA_TOOL_API_KEY`). Keep that key private and different from any partner key. This server tells the tool about sign-ups, payments and failed payments (once per order) (`services/toolService.js`); the tool sends the emails. Set `CODIVIA_TOOL_URL`, `CODIVIA_TOOL_API_URL` and `CODIVIA_TOOL_API_KEY`.
+
+**Coupons** are created by the admin in the tool (`coupons` collection) and checked only here (`services/couponService.js`).
+
 How a payment is protected:
-- **Server-side pricing**: the client sends only `packageId`; amount and currency come from the database and are checked again against Razorpay's order and payment.
+- **Server-side pricing**: the client sends only `packageId` and a coupon code; amount and currency come from the database and are checked again against Razorpay's order and payment.
 - **One open order per user + package**: a unique index on `openOrderKey` (plus in-process coalescing) makes repeated clicks, tabs and retries reuse one order, so a user can't be charged twice for one attempt.
 - **Two-step verification**: the checkout HMAC signature is checked with a constant-time compare, then the payment is fetched from Razorpay to confirm order id, amount, currency and `captured` status.
 - **Idempotent, atomic settlement**: checkout verify, webhook and reconciler use the same conditional update, so only one of them marks the order paid and the rest read the result.
