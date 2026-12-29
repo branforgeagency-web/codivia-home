@@ -5,6 +5,7 @@ const COLLECTIONS = Object.freeze({
   COUPONS: 'coupons',
   DEPARTMENTS: 'departments',
   CHARTS: 'charts',
+  CERTIFICATES: 'certificates',
   REFRESH_TOKENS: 'home_refresh_tokens',
   PAYMENTS: 'home_payments',
   PAYMENT_WEBHOOK_EVENTS: 'home_payment_webhook_events',

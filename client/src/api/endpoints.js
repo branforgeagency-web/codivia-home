@@ -14,6 +14,10 @@ export const ENDPOINTS = Object.freeze({
   DEPARTMENTS: Object.freeze({
     PUBLIC: '/departments/public',
   }),
+  CERTIFICATES: Object.freeze({
+    VERIFY_NUMBER: '/certificates/verify/number',
+    VERIFY_STUDENT: '/certificates/verify/student',
+  }),
   PAYMENT: Object.freeze({
     CONFIG: '/payment/config',
     QUOTE: '/payment/quote',

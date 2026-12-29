@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import CodiviaLogo from '../../components/ui/CodiviaLogo.jsx'
+import { VERIFY_CERTIFICATE_PATH } from '../../config/paths.js'
 import { scrollToTarget } from '../scroll.js'
 
 export const NAV_LINKS = [
@@ -71,7 +72,7 @@ export default function Nav({ user, isAuthLoading, isSigningOut, onStartFree, on
             <CodiviaLogo variant="compact" theme="dark" height={30} showTagline={false} />
           </button>
 
-          <nav className="hidden lg:flex items-center gap-1 rounded-full border border-bone/10 bg-bone/[0.03] px-2 py-1.5 backdrop-blur">
+          <nav className="hidden xl:flex items-center gap-1 rounded-full border border-bone/10 bg-bone/[0.03] px-2 py-1.5 backdrop-blur">
             {NAV_LINKS.map((link) => (
               <button
                 key={link.id}
@@ -82,6 +83,12 @@ export default function Nav({ user, isAuthLoading, isSigningOut, onStartFree, on
                 {link.label}
               </button>
             ))}
+            <a
+              href={VERIFY_CERTIFICATE_PATH}
+              className="whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-medium text-bone/70 transition hover:bg-bone/10 hover:text-bone"
+            >
+              Verify certificate
+            </a>
           </nav>
 
           <div className="flex items-center gap-3">
@@ -89,7 +96,7 @@ export default function Nav({ user, isAuthLoading, isSigningOut, onStartFree, on
             <button
               type="button"
               onClick={() => setMenuOpen((open) => !open)}
-              className="lg:hidden flex h-10 w-10 flex-col items-center justify-center gap-1.5 rounded-full border border-bone/20 cursor-pointer"
+              className="xl:hidden flex h-10 w-10 flex-col items-center justify-center gap-1.5 rounded-full border border-bone/20 cursor-pointer"
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
             >
@@ -107,7 +114,7 @@ export default function Nav({ user, isAuthLoading, isSigningOut, onStartFree, on
             animate={{ clipPath: 'inset(0 0 0% 0)' }}
             exit={{ clipPath: 'inset(0 0 100% 0)' }}
             transition={{ duration: 0.7, ease: [0.76, 0, 0.24, 1] }}
-            className="fixed inset-0 z-40 flex flex-col justify-end bg-[#0A0908] px-6 pb-14 lg:hidden"
+            className="fixed inset-0 z-40 flex flex-col justify-end bg-[#0A0908] px-6 pb-14 xl:hidden"
           >
             {NAV_LINKS.map((link, i) => (
               <motion.button
@@ -123,6 +130,16 @@ export default function Nav({ user, isAuthLoading, isSigningOut, onStartFree, on
                 {link.label}
               </motion.button>
             ))}
+            <motion.a
+              href={VERIFY_CERTIFICATE_PATH}
+              initial={{ y: 40, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.25 + NAV_LINKS.length * 0.06, duration: 0.6 }}
+              className="flex items-baseline gap-4 border-b border-bone/10 py-4 text-left text-4xl font-semibold tracking-tight text-bone"
+            >
+              <span className="font-mono text-xs text-accent">0{NAV_LINKS.length + 1}</span>
+              Verify certificate
+            </motion.a>
             {!user && (
               <button type="button" onClick={() => { setMenuOpen(false); onSignIn() }} className="mt-8 text-left text-bone/60 cursor-pointer">
                 Already a member? <span className="text-bone underline">Sign in</span>
