@@ -3,6 +3,7 @@ import CodiviaLogo from '../../components/ui/CodiviaLogo.jsx'
 import { scrollToTarget } from '../scroll.js'
 import { Magnetic, MaskLines, SceneSlot } from '../ui.jsx'
 import { NAV_LINKS } from './Nav.jsx'
+import { VERIFY_CERTIFICATE_PATH } from '../../config/paths.js'
 
 export default function FooterCta({ onStartFree }) {
   return (
@@ -57,6 +58,9 @@ export default function FooterCta({ onStartFree }) {
                   </button>
                 </li>
               ))}
+              <li>
+                <a href={VERIFY_CERTIFICATE_PATH} className="transition hover:text-accent">Verify a certificate</a>
+              </li>
             </ul>
           </div>
           <div>

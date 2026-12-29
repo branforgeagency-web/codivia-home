@@ -107,6 +107,15 @@ Token model:
 - **Refresh token**: JWT, 7 days, `httpOnly` cookie `codivia_rt` scoped to `/api/v1/auth`. Stored as a SHA-256 hash and rotated on every refresh. Presenting an already-rotated token revokes the whole session family (theft detection); a 10-second grace window tolerates parallel tabs.
 - Cross-site deployments (frontend and API on different domains) use `SameSite=None; Secure` automatically in production; override with `COOKIE_SAME_SITE` / `COOKIE_DOMAIN` if needed.
 
+### Certificate verification (public)
+
+| Method | Endpoint | Auth | Purpose |
+| --- | --- | --- | --- |
+| POST | `/api/v1/certificates/verify/number` | Public (rate limited) | `{ certificateNo }` → that certificate |
+| POST | `/api/v1/certificates/verify/student` | Public (rate limited) | `{ studentId, name }` → every certificate of the student. Both must match |
+
+Used by the website's `/verify-certificate` page. Reads the tool's `certificates` collection and returns only what is printed on the certificate. Every miss gets the same `404`, so student IDs can't be discovered. Failed checks are limited per visitor and per student ID (`constants/certificateConstants.js`); the counters are in memory, so they are per server instance.
+
 ### Payments (Razorpay)
 
 | Method | Path | Auth | Description |

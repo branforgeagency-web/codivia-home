@@ -2,13 +2,15 @@ const { rateLimit } = require('express-rate-limit');
 const env = require('../config/env');
 const HTTP_STATUS = require('../constants/httpStatus');
 const ERROR_CODES = require('../constants/errorCodes');
+const { VERIFY_LIMITS } = require('../constants/certificateConstants');
 
-const createLimiter = ({ windowMinutes, max, message, keyGenerator }) =>
+const createLimiter = ({ windowMinutes, max, message, keyGenerator, onlyFailures = false }) =>
   rateLimit({
     windowMs: windowMinutes * 60 * 1000,
     limit: max,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    skipSuccessfulRequests: onlyFailures,
     ...(keyGenerator ? { keyGenerator } : {}),
     handler: (req, res) =>
       res.status(HTTP_STATUS.TOO_MANY_REQUESTS).json({
@@ -53,6 +55,28 @@ const paymentStatusLimiter = paymentLimiter(
   'Too many status checks. Please wait a moment.'
 );
 
+const certificateLimiter = createLimiter({
+  windowMinutes: VERIFY_LIMITS.windowMinutes,
+  max: VERIFY_LIMITS.maxPerVisitor,
+  message: 'Too many certificate checks. Please try again in 15 minutes.',
+});
+
+const certificateMissLimiter = createLimiter({
+  windowMinutes: VERIFY_LIMITS.windowMinutes,
+  max: VERIFY_LIMITS.maxFailedPerVisitor,
+  onlyFailures: true,
+  message: 'Too many checks without a match. Please try again in 15 minutes.',
+});
+
+// Runs after validation. Counts unknown IDs too, so it does not show which IDs exist.
+const certificateStudentLimiter = createLimiter({
+  windowMinutes: VERIFY_LIMITS.studentWindowMinutes,
+  max: VERIFY_LIMITS.maxFailedPerStudent,
+  onlyFailures: true,
+  keyGenerator: (req) => `student:${req.validated.studentId}`,
+  message: 'Too many failed checks for this student ID. Use the certificate number, or try again in an hour.',
+});
+
 module.exports = {
   createLimiter,
   authLimiter,
@@ -60,4 +84,7 @@ module.exports = {
   paymentOrderLimiter,
   paymentVerifyLimiter,
   paymentStatusLimiter,
+  certificateLimiter,
+  certificateMissLimiter,
+  certificateStudentLimiter,
 };
