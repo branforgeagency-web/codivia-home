@@ -3,13 +3,13 @@ import AuthModal from './components/auth/AuthModal.jsx'
 import { AUTH_MODE } from './components/auth/authModes.js'
 import HomePage from './home/HomePage.jsx'
 import { scrollToTarget } from './home/scroll.js'
+import { usePublicDepartments } from './hooks/usePublicDepartments.js'
 import DepartmentLandingPage from './components/department/DepartmentLandingPage.jsx'
 import { useAuth } from './context/AuthContext.jsx'
 import { useAsyncAction } from './hooks/useAsyncAction.js'
 import { useCheckout } from './features/payment/index.js'
 
 const DEPARTMENT_HASH_PREFIX = '#/department/'
-const DEFAULT_DEPARTMENT_ID = 'cardiology'
 
 const readDepartmentFromHash = (hash) =>
   hash.startsWith(DEPARTMENT_HASH_PREFIX) ? hash.slice(DEPARTMENT_HASH_PREFIX.length) || null : null
@@ -25,6 +25,7 @@ export default function App() {
 
   const [hash, setHash] = useState(() => window.location.hash)
   const [authModal, setAuthModal] = useState({ isOpen: false, mode: AUTH_MODE.SIGN_IN })
+  const { departments } = usePublicDepartments()
   const [pendingDeptId, setPendingDeptId] = useState(null)
   const [pendingPackage, setPendingPackage] = useState(null) // chosen before signing in
 
@@ -49,10 +50,11 @@ export default function App() {
   const handleAuthenticated = useCallback(() => {
     setAuthModal((current) => ({ ...current, isOpen: false }))
     if (pendingPackage) return // the purchase continues (effect below)
-    const targetDept = pendingDeptId || DEFAULT_DEPARTMENT_ID
+    // The department they chose, else the first one with charts; none yet = stay on the home page.
+    const targetDept = pendingDeptId || departments.find((dept) => dept.chartCount > 0)?.key
     setPendingDeptId(null)
-    navigateToHash(`${DEPARTMENT_HASH_PREFIX}${targetDept}`)
-  }, [pendingDeptId, pendingPackage])
+    if (targetDept) navigateToHash(`${DEPARTMENT_HASH_PREFIX}${targetDept}`)
+  }, [pendingDeptId, pendingPackage, departments])
 
   const handleStartFree = useCallback(() => {
     if (isAuthenticated) {

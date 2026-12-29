@@ -13,8 +13,8 @@ export default function Pricing({ onBuy }) {
               <MaskLines lines={['Pick a pack.', <>Unlock <span className="font-serif-display text-accent">instantly.</span></>]} />
             </h2>
             <Reveal className="mt-6 max-w-sm text-bone/60">
-              Choose how many charts you want and pay securely. Then pick your charts in Codivia, from any department and
-              any difficulty.
+              Choose how many charts you want and pay securely. Then pick your charts in Codivia, from any department,
+              system, disease and difficulty.
             </Reveal>
           </div>
           {/* the 3D tablet sits here */}

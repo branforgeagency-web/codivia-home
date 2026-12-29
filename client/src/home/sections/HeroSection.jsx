@@ -1,9 +1,10 @@
 import { motion, useScroll, useTransform } from 'framer-motion'
 import { useRef } from 'react'
 import { MaskLines, Magnetic, PillButton, SceneSlot } from '../ui.jsx'
-import { totalCharts, totalDepartments } from '../../data/departments.js'
+import { totalCharts } from '../../data/departments.js'
+import { usePublicDepartments } from '../../hooks/usePublicDepartments.js'
 
-const TICKER = [
+const tickerOf = (totalDepartments) => [
   `${totalCharts.toLocaleString('en-IN')}+ de-identified charts`,
   `${totalDepartments} clinical departments`,
   'ICD-10-CM',
@@ -15,6 +16,8 @@ const TICKER = [
 ]
 
 export default function HeroSection({ onStartFree, onSeeHowItWorks }) {
+  const { totalDepartments } = usePublicDepartments()
+  const ticker = tickerOf(totalDepartments)
   const ref = useRef(null)
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] })
   const y = useTransform(scrollYProgress, [0, 1], ['0%', '30%'])
@@ -83,7 +86,7 @@ export default function HeroSection({ onStartFree, onSeeHowItWorks }) {
       {/* moving ticker */}
       <div className="relative z-10 border-y border-bone/10 bg-[#0A0908]/40 py-4 backdrop-blur-sm">
         <div className="flex w-max animate-marquee gap-12 whitespace-nowrap font-mono text-xs uppercase tracking-[0.25em] text-bone/45">
-          {[...TICKER, ...TICKER].map((item, i) => (
+          {[...ticker, ...ticker].map((item, i) => (
             <span key={i} className="flex items-center gap-12">
               {item}
               <span className="h-1 w-1 rounded-full bg-accent" />

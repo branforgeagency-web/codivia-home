@@ -20,9 +20,9 @@ const HEADINGS = {
   },
 }
 
-const POINTS = [
+const pointsOf = (totalDepartments) => [
   ['13,200+', 'de-identified practice charts'],
-  ['22', 'clinical departments'],
+  [String(totalDepartments), 'clinical departments'],
   ['Human', 'auditor review on every chart'],
 ]
 
@@ -73,7 +73,7 @@ export default function AuthModal({
 }) {
   const [mode, setMode] = useState(initialMode)
   const [isBusy, setIsBusy] = useState(false)
-  const { departments: apiDepartments } = usePublicDepartments()
+  const { departments: apiDepartments, totalDepartments } = usePublicDepartments()
 
   // pendingDeptId is the API key (e.g. ED_PRO); older links may still use the static ids.
   const targetDepartmentName = useMemo(() => {
@@ -153,7 +153,7 @@ export default function AuthModal({
                 </AnimatePresence>
                 <p className="mt-5 max-w-xs text-bone/60">{heading.subtitle}</p>
                 <dl className="mt-10 space-y-4 border-t border-bone/10 pt-6">
-                  {POINTS.map(([value, label]) => (
+                  {pointsOf(totalDepartments).map(([value, label]) => (
                     <div key={label} className="flex items-baseline gap-3">
                       <dt className="font-mono text-sm text-accent">{value}</dt>
                       <dd className="text-sm text-bone/55">{label}</dd>

@@ -82,7 +82,7 @@ export default function PackageCard({
             )}
           </div>
           <span className={`mt-1 block text-[10px] font-mono font-bold uppercase tracking-widest ${theme.subtle}`}>
-            Any department · any difficulty
+            Any department · system · disease · difficulty
           </span>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-4xl sm:text-5xl font-semibold tracking-tight text-bone">{price}</span>

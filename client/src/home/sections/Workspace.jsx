@@ -2,10 +2,11 @@ import { useRef } from 'react'
 import { motion, useMotionTemplate, useMotionValue, useScroll, useSpring, useTransform } from 'framer-motion'
 import { prefersReducedMotion } from '../scroll.js'
 import AnimatedCounter from '../../components/ui/AnimatedCounter.jsx'
-import { totalCharts, totalDepartments } from '../../data/departments.js'
+import { totalCharts } from '../../data/departments.js'
+import { usePublicDepartments } from '../../hooks/usePublicDepartments.js'
 import { MaskLines, SceneSlot, SectionLabel } from '../ui.jsx'
 
-const STATS = [
+const statsOf = (totalDepartments) => [
   { value: totalCharts, suffix: '+', label: 'De-identified practice charts' },
   { value: totalDepartments, suffix: '', label: 'Clinical departments' },
   { value: 5, suffix: '', label: 'Coding systems — ICD-10-CM, CPT, HCPCS, PCS, MS-DRG' },
@@ -14,6 +15,7 @@ const STATS = [
 
 // The laptop tilts up, grows and settles as the section scrolls through: the "product reveal".
 export default function Workspace() {
+  const { totalDepartments } = usePublicDepartments()
   const ref = useRef(null)
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] })
   const rotateX = useTransform(scrollYProgress, [0.05, 0.45], [32, 0])
@@ -102,7 +104,7 @@ export default function Workspace() {
         </div>
 
         <div className="mt-20 grid grid-cols-2 border-t border-bone/10 lg:grid-cols-4">
-          {STATS.map((stat, i) => (
+          {statsOf(totalDepartments).map((stat, i) => (
             <div key={stat.label} className={`py-8 pr-6 ${i > 0 ? 'lg:border-l lg:pl-8' : ''} ${i % 2 ? 'border-l pl-6 lg:pl-8' : ''} border-bone/10`}>
               <div className={`text-4xl font-semibold tracking-tight sm:text-6xl ${i === 0 ? 'text-accent' : 'text-bone'}`}>
                 <AnimatedCounter value={stat.value} suffix={stat.suffix} />
