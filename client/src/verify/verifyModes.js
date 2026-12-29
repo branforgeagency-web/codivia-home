@@ -50,6 +50,7 @@ export const VERIFY_MODES = [
 export const CODE_SET_LABELS = {
   ICD10CM: 'ICD-10-CM',
   ICD10PCS: 'ICD-10-PCS',
+  EM: 'E/M',
   CPT: 'CPT®',
   HCPCS: 'HCPCS',
   DRG: 'MS-DRG',

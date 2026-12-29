@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { FaArrowLeft, FaPrint } from 'react-icons/fa'
+import { FaArrowLeft, FaCheckCircle, FaDownload } from 'react-icons/fa'
 import CodiviaLogo from '../components/ui/CodiviaLogo.jsx'
-import CertificateCard from './CertificateCard.jsx'
+import { CertificateSheet } from './CertificateSheet.jsx'
 import { formatDateTime } from './formatDate.js'
+import { printCertificates } from './printCertificates.js'
 import VerifyForm from './VerifyForm.jsx'
+import { CODE_SET_LABELS } from './verifyModes.js'
 
 const NOT_FOUND = 404
 const SUPPORT_EMAIL = 'hello@codivia.in'
@@ -24,7 +26,15 @@ function Problem({ error }) {
 
 function Results({ result, onReset }) {
   const headingRef = useRef(null)
+  const sheetsRef = useRef(null)
   const { certificates, verifiedAt } = result
+  const checkedOn = formatDateTime(verifiedAt)
+
+  const download = () =>
+    printCertificates(
+      [...sheetsRef.current.querySelectorAll('.cvcert-wrap')],
+      certificates.length === 1 ? `Codivia certificate ${certificates[0].certificateNo}` : 'Codivia certificates'
+    )
 
   // Move to the answer, for keyboard and screen reader users too.
   useEffect(() => {
@@ -33,15 +43,16 @@ function Results({ result, onReset }) {
   }, [result])
 
   return (
-    <section className="mx-auto max-w-5xl px-5 py-12 sm:px-8 sm:py-16 print:p-0">
+    <section className="mx-auto max-w-[1104px] px-5 py-12 sm:px-8 sm:py-16">
       <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-semibold tracking-tight text-charcoal outline-none sm:text-4xl">
+          <h1 ref={headingRef} tabIndex={-1} className="flex items-center gap-3 text-3xl font-semibold tracking-tight text-charcoal outline-none focus-visible:outline-none sm:text-4xl">
+            <FaCheckCircle className="h-7 w-7 shrink-0 text-emerald-700" aria-hidden="true" />
             {certificates.length === 1 ? 'Certificate verified' : `${certificates.length} certificates verified`}
           </h1>
-          <p className="mt-2 text-charcoal/65">Checked against Codivia records on {formatDateTime(verifiedAt)}</p>
+          <p className="mt-2 text-charcoal/65">Checked against Codivia records on {checkedOn}</p>
         </div>
-        <div className="flex flex-wrap gap-3 print:hidden">
+        <div className="flex flex-wrap gap-3">
           <button
             type="button"
             onClick={onReset}
@@ -51,18 +62,24 @@ function Results({ result, onReset }) {
           </button>
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={download}
             className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl bg-charcoal px-5 py-3 text-sm font-semibold text-bone transition-colors hover:bg-accent hover:text-charcoal"
           >
-            <FaPrint className="h-3.5 w-3.5" aria-hidden="true" />
-            Print or save PDF
+            <FaDownload className="h-3.5 w-3.5" aria-hidden="true" />
+            Download PDF
           </button>
         </div>
       </div>
 
-      <div className="mt-9 space-y-6">
+      <div ref={sheetsRef} className="mt-9 space-y-10">
         {certificates.map((certificate) => (
-          <CertificateCard key={certificate.certificateNo} certificate={certificate} />
+          <CertificateSheet
+            key={certificate.certificateNo}
+            certificate={certificate}
+            codeSets={certificate.elements.map((element) => CODE_SET_LABELS[element] || element)}
+            logo="/codivia-logo.png"
+            note={`Checked against Codivia records on ${checkedOn}.`}
+          />
         ))}
       </div>
     </section>
@@ -103,8 +120,8 @@ export default function VerifyCertificatePage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-bone text-charcoal print:bg-white">
-      <header className="bg-charcoal print:hidden">
+    <div className="flex min-h-screen flex-col bg-bone text-charcoal">
+      <header className="bg-charcoal">
         <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
           <a href="/" aria-label="Codivia home">
             <CodiviaLogo variant="compact" theme="dark" height={30} showTagline={false} />
@@ -151,7 +168,7 @@ export default function VerifyCertificatePage() {
         )}
       </main>
 
-      <footer className="border-t border-charcoal/10 print:hidden">
+      <footer className="border-t border-charcoal/10">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-5 py-7 text-sm text-charcoal/65 sm:flex-row sm:justify-between sm:px-8">
           <p>© {new Date().getFullYear()} CODIVIA. A product of ThoughtFlows.</p>
           <p>
