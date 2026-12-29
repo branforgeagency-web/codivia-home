@@ -7,13 +7,14 @@ import { departmentIcon } from '../../utils/departmentIcon.js'
 import { MaskLines, Reveal, SceneSlot, SectionLabel } from '../ui.jsx'
 
 // One department row. Shared with the department page, where the open department is shown
-// highlighted (the hover look, kept on) and is not clickable.
+// highlighted (the hover look, kept on) and is not clickable. Without charts yet: "Coming soon", dimmed, not clickable.
 export function DepartmentRow({ dept, onOpen, onHover = () => {}, isCurrent = false }) {
   const Icon = departmentIcon(dept)
   // For the current department, hover-only styles become permanent. Tailwind only sees class names
   // written out in full, so the plain versions are listed here:
   // scale-y-100 text-charcoal/60 translate-x-3 text-charcoal border-charcoal/25 text-charcoal/70 border-charcoal bg-charcoal text-accent -rotate-45
-  const hv = (classes) => (isCurrent ? classes.replace(/group-hover:/g, '') : classes)
+  const isSoon = !isCurrent && !(dept.charts > 0)
+  const hv = (classes) => (isCurrent ? classes.replace(/group-hover:/g, '') : isSoon ? classes.replace(/group-hover:\S+/g, '') : classes)
   return (
     <motion.li
       initial={{ opacity: 0, y: 30 }}
@@ -23,6 +24,7 @@ export function DepartmentRow({ dept, onOpen, onHover = () => {}, isCurrent = fa
     >
       <button
         type="button"
+        disabled={isSoon}
         onClick={() => !isCurrent && onOpen(dept.id)}
         onPointerEnter={() => onHover(dept)}
         onPointerLeave={() => onHover(null)}
@@ -30,7 +32,7 @@ export function DepartmentRow({ dept, onOpen, onHover = () => {}, isCurrent = fa
         onBlur={() => onHover(null)}
         aria-current={isCurrent ? 'page' : undefined}
         className={`group relative grid w-full grid-cols-[2.5rem_1fr_auto] items-center gap-4 overflow-hidden border-t border-bone/10 py-6 text-left transition-[padding] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] sm:grid-cols-[4rem_1fr_14rem_8rem_3rem] sm:py-7 ${
-          isCurrent ? 'cursor-default px-4 sm:px-8' : 'hover:px-4 focus-visible:px-4 sm:hover:px-8 sm:focus-visible:px-8 cursor-pointer'
+          isCurrent ? 'cursor-default px-4 sm:px-8' : isSoon ? 'cursor-default opacity-50' : 'hover:px-4 focus-visible:px-4 sm:hover:px-8 sm:focus-visible:px-8 cursor-pointer'
         }`}
       >
         <span className={hv('absolute inset-0 origin-bottom scale-y-0 bg-accent transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-y-100')} />
@@ -45,11 +47,19 @@ export function DepartmentRow({ dept, onOpen, onHover = () => {}, isCurrent = fa
           {isCurrent ? 'You are here' : [dept.icd, dept.cpt].filter((value) => value && value !== '—').join(' · ') || 'ICD-10-CM · CPT'}
         </span>
         <span className={hv('relative text-right font-mono text-sm text-bone/70 transition-colors group-hover:text-charcoal')}>
-          {Number(dept.charts || 0).toLocaleString('en-IN')} <span className="hidden sm:inline">charts</span>
+          {isSoon ? (
+            <span className="text-xs">Coming soon</span>
+          ) : (
+            <>
+              {Number(dept.charts || 0).toLocaleString('en-IN')} <span className="hidden sm:inline">{Number(dept.charts) === 1 ? 'chart' : 'charts'}</span>
+            </>
+          )}
         </span>
-        <span className={hv('relative hidden h-11 w-11 items-center justify-center justify-self-end rounded-full border border-bone/20 text-bone/60 transition-all duration-500 group-hover:border-charcoal group-hover:bg-charcoal group-hover:text-accent sm:flex')}>
-          <FaArrowRight className={hv('h-3.5 w-3.5 transition-transform duration-500 group-hover:-rotate-45')} aria-hidden="true" />
-        </span>
+        {!isSoon && (
+          <span className={hv('relative hidden h-11 w-11 items-center justify-center justify-self-end rounded-full border border-bone/20 text-bone/60 transition-all duration-500 group-hover:border-charcoal group-hover:bg-charcoal group-hover:text-accent sm:flex')}>
+            <FaArrowRight className={hv('h-3.5 w-3.5 transition-transform duration-500 group-hover:-rotate-45')} aria-hidden="true" />
+          </span>
+        )}
       </button>
     </motion.li>
   )
