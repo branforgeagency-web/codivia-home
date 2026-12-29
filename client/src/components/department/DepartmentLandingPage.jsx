@@ -9,6 +9,7 @@ import { usePublicDepartments } from '../../hooks/usePublicDepartments.js'
 import { toDepartmentView } from '../../utils/departmentView.js'
 import { departmentIcon } from '../../utils/departmentIcon.js'
 import CodiviaLogo from '../ui/CodiviaLogo.jsx'
+import ScrollRow from '../ui/ScrollRow.jsx'
 
 import SceneLayer from '../../home/SceneLayer.jsx'
 import CursorFollower from '../../home/CursorFollower.jsx'
@@ -316,7 +317,7 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
             </div>
 
             {/* Case tabs */}
-            <div className="no-scrollbar mt-14 flex gap-2 overflow-x-auto pb-2" role="tablist" aria-label="Trial charts">
+            <ScrollRow active={activeCaseIndex} className="mt-14" role="tablist" aria-label="Trial charts">
               {trialCases.map((c, idx) => {
                 const isSelected = activeCaseIndex === idx
                 const status = caseProgress[c.id]
@@ -326,6 +327,7 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
+                    title={c.title}
                     onClick={() => setActiveCaseIndex(idx)}
                     className={`flex shrink-0 items-center gap-3 rounded-full border py-2 pl-2 pr-5 text-left text-sm transition-colors cursor-pointer ${
                       isSelected ? 'border-bone bg-bone text-charcoal' : 'border-bone/15 text-bone/70 hover:border-bone/40 hover:text-bone'
@@ -342,7 +344,7 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
                   </button>
                 )
               })}
-            </div>
+            </ScrollRow>
 
             {activeCase && (
               <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1.15fr_1fr]">
@@ -482,7 +484,7 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
                 </h2>
                 <Reveal className="mt-6 max-w-md text-bone/60">
                   Choose how many charts you want and pay securely. Then pick your charts in Codivia, from {dept.name} or any
-                  other department, by disease and difficulty.
+                  other department, by system, disease and difficulty.
                 </Reveal>
               </div>
               <SceneSlot portrait name="pricing" className="w-full max-w-[11rem] sm:max-w-[13rem] lg:mr-12 lg:w-[15rem] lg:max-w-none" />

@@ -14,7 +14,7 @@ export default function Pricing({ onBuy }) {
             </h2>
             <Reveal className="mt-6 max-w-sm text-bone/60">
               Choose how many charts you want and pay securely. Then pick your charts in Codivia, from any department,
-              disease and difficulty.
+              system, disease and difficulty.
             </Reveal>
           </div>
           {/* the 3D tablet sits here */}
