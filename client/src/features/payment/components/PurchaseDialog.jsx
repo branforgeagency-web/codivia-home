@@ -84,7 +84,7 @@ function DialogBody({ pkg }) {
   return (
     <>
       <p className="text-sm text-bone/60">
-        After payment, sign in to Codivia and choose any {quote.chartCount} charts, from any department and difficulty.
+        After payment, sign in to Codivia and choose any {quote.chartCount} charts, from any department, disease and difficulty.
       </p>
 
       <dl className="my-6 space-y-3 rounded-2xl border border-bone/10 bg-bone/[0.03] p-5 text-sm">

@@ -482,7 +482,7 @@ export default function DepartmentLandingPage({ deptId, onBack, onCheckout, user
                 </h2>
                 <Reveal className="mt-6 max-w-md text-bone/60">
                   Choose how many charts you want and pay securely. Then pick your charts in Codivia, from {dept.name} or any
-                  other department, at any difficulty.
+                  other department, by disease and difficulty.
                 </Reveal>
               </div>
               <SceneSlot portrait name="pricing" className="w-full max-w-[11rem] sm:max-w-[13rem] lg:mr-12 lg:w-[15rem] lg:max-w-none" />
