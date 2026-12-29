@@ -6,7 +6,7 @@ const STEPS = [
   {
     title: 'Pick a department',
     body: 'Cardiology, orthopedics, emergency, radiology and more. Each track is a queue of real-format charts, from beginner to advanced.',
-    tags: ['22 specialties', 'Beginner → Advanced'],
+    tags: ['Every department', 'Beginner → Advanced'],
   },
   {
     title: 'Code inside a real EHR',

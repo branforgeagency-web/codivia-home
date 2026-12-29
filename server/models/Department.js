@@ -11,6 +11,7 @@ const departmentSchema = new mongoose.Schema(
     image: mongoose.Schema.Types.Mixed,
     order: Number,
     isActive: Boolean,
+    archivedAt: Date,
   },
   {
     timestamps: true,

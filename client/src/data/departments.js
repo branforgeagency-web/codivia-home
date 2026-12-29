@@ -1,4 +1,5 @@
-// 22 department coverage matrix — ICD-10-CM / CPT / HCPCS emphasis per specialty.
+// Notes and code ranges per specialty, matched by name to the live departments (utils/departmentView.js).
+// This is not the list of departments: that comes from GET /departments/public.
 // Figures are representative training-corpus sizes, not live production counts.
 export const departments = [
   {
@@ -224,4 +225,5 @@ export const departments = [
 ]
 
 export const totalCharts = 13200
-export const totalDepartments = departments.length
+// Shown only until the live number arrives (usePublicDepartments): the departments of the chart library plan.
+export const totalDepartments = 24

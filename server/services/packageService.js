@@ -8,6 +8,8 @@ const { countChartsByDept } = require('./chartCountService');
 const PUBLIC_FIELDS =
   'name badge chartCount price mrp description highlightNote features accessDays ctaLabel footnote featured';
 const DEPARTMENT_FIELDS = 'name description icon image group order isActive';
+// Archived departments (hidden in codivia-tool) are not shown or counted here either.
+const OPEN_DEPARTMENT = { isActive: { $ne: false }, archivedAt: null };
 const CHEAPEST_FIRST = { price: 1, _id: 1 };
 
 const activeFilter = (extra = {}) => ({ status: PACKAGE_STATUS.ACTIVE, deletedAt: null, ...extra });
@@ -64,7 +66,7 @@ const toPackageDTO = (pkg, availableCharts) => ({
 
 // Charts in departments that are open to students.
 const countAvailableCharts = async () => {
-  const ids = await Department.distinct('_id', { isActive: { $ne: false } });
+  const ids = await Department.distinct('_id', OPEN_DEPARTMENT);
   return [...(await countChartsByDept(ids)).values()].reduce((sum, count) => sum + count, 0);
 };
 
@@ -87,19 +89,17 @@ const getPurchasablePackage = async (packageId) => {
   return pkg;
 };
 
-// Every active department that has charts, whether or not it has packages.
+// Every active department, also those without charts yet (chartCount 0, shown as "Coming soon").
 const listPublicDepartments = async () => {
-  const departments = await Department.find({ isActive: { $ne: false } }, DEPARTMENT_FIELDS)
+  const departments = await Department.find(OPEN_DEPARTMENT, DEPARTMENT_FIELDS)
     .sort({ order: 1, _id: 1 })
     .lean();
   const chartCounts = await countChartsByDept(departments.map((department) => department._id));
 
-  const results = departments
-    .map((department) => {
-      const { id, ...rest } = toDepartmentDTO(department);
-      return { key: id, ...rest, chartCount: chartCounts.get(department._id) || 0 };
-    })
-    .filter((department) => department.chartCount > 0);
+  const results = departments.map((department) => {
+    const { id, ...rest } = toDepartmentDTO(department);
+    return { key: id, ...rest, chartCount: chartCounts.get(department._id) || 0 };
+  });
 
   return { results, totalResults: results.length };
 };

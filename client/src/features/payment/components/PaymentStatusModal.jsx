@@ -104,7 +104,7 @@ function ModalBody({ checkout, appUrl, onClose, onHide, onRetry }) {
           <h3 className="mt-6 text-2xl font-semibold tracking-tight text-bone">Payment successful</h3>
           <p className="mt-2 text-sm text-bone/60">
             {packageName ? <strong>{packageName}</strong> : 'Your package'} is ready. Sign in to Codivia with this same account and
-            choose {payment?.chartCount ? `your ${payment.chartCount} charts` : 'your charts'}, from any department and difficulty.
+            choose {payment?.chartCount ? `your ${payment.chartCount} charts` : 'your charts'}, from any department, system, disease and difficulty.
           </p>
           <div className="my-6 w-full rounded-2xl border border-bone/10 bg-bone/[0.03] p-5 space-y-2.5 text-xs font-mono text-left">
             <ReceiptRow label="Amount paid" value={amount} />
