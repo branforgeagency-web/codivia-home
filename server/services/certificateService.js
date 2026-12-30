@@ -21,6 +21,7 @@ const nameKey = (name) =>
 const toPublicView = (certificate) => ({
   certificateNo: certificate.certificateNo,
   studentName: certificate.studentName,
+  kind: certificate.kind || 'coding',
   deptName: certificate.deptName,
   elements: certificate.elements || [],
   worked: certificate.worked,
