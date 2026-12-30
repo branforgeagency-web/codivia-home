@@ -7,6 +7,9 @@ const razorpayGateway = require('./services/razorpayGateway');
 const { startPaymentReconciler } = require('./jobs/paymentReconciler');
 
 const SHUTDOWN_GRACE_MS = 10000;
+// Longer than the AWS load balancer's idle timeout (240 s); otherwise it reuses connections Node has
+// just closed and users get random 502 errors.
+const KEEP_ALIVE_MS = 250 * 1000;
 
 const ensurePaymentIndexes = () =>
   paymentService
@@ -52,6 +55,8 @@ const startServer = async () => {
     console.log(`Codivia API running on port ${env.port} (${env.nodeEnv})`);
     console.log(`Health check: http://localhost:${env.port}${env.apiPrefix}/health`);
   });
+
+  server.keepAliveTimeout = KEEP_ALIVE_MS;
 
   registerShutdown(server, startPaymentReconciler());
 };

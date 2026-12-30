@@ -64,4 +64,4 @@ npm run dev
 ## ☁️ Deployment Guides
 
 - **MongoDB Database**: Connect to a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster using the `MONGODB_URI` environment variable in `server/.env`.
-- **AWS Hosting**: Follow the AWS deployment guide in [server/README.md](server/README.md) for AWS App Runner, AWS EC2 with PM2, or Elastic Beanstalk.
+- **AWS Hosting**: The backend runs on AWS ECS and deploys from GitHub Actions. See [server/README.md](server/README.md).

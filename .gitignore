@@ -4,3 +4,7 @@ dist
 .env.local
 .DS_Store
 functions/node_modules
+
+# copies of the live settings (tool.env.txt, home.env, ...)
+*.env
+*.env.txt

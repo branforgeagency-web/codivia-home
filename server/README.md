@@ -149,31 +149,7 @@ Records live in `home_payments` (`status`: `created → processing → captured`
 
 ## 4. Deploying to AWS
 
-### Option A: AWS App Runner (Fastest & Easiest)
-1. Push your repository to GitHub.
-2. Go to AWS Console > **App Runner** > **Create service**.
-3. Select your GitHub repository and set the runtime to `Node.js 18/20`.
-4. Build command: `cd server && npm install`
-5. Start command: `node server/server.js`
-6. Add your Environment variables (`MONGODB_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CLIENT_URL`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`).
+This server runs on AWS ECS (`codivia-home-api`, Mumbai). A push to `dev` that changes `server/` deploys it
+(`.github/workflows/deploy-backend.yml`). Its settings are in AWS Secrets Manager, `codivia/codivia-home-api`.
 
-### Option B: AWS EC2 / Elastic Beanstalk
-1. Launch an Ubuntu EC2 instance on AWS.
-2. Install Node.js & PM2:
-   ```bash
-   sudo apt update && sudo apt install -y nodejs npm
-   sudo npm install -g pm2
-   ```
-3. Clone repository, install dependencies in `server/`, and start with PM2:
-   ```bash
-   cd codivia-home/server
-   npm install --production
-   pm2 start server.js --name "codivia-api"
-   pm2 startup && pm2 save
-   ```
-4. Set up Nginx as reverse proxy on port 80/443 pointing to `http://localhost:5000`.
-
-### Database: MongoDB Atlas (Recommended for AWS)
-1. Create a free M0 cluster on [MongoDB Atlas](https://www.mongodb.com/atlas).
-2. Create database user & allow network access (`0.0.0.0/0` or your AWS VPC IP).
-3. Copy the SRV URI (e.g. `mongodb+srv://admin:<password>@cluster0.mongodb.net/codivia?retryWrites=true&w=majority`) and paste into `MONGODB_URI` in `.env`.
+Setup, switch-over and daily use, for both backends: `deploy/AWS.md` in the codivia-tool repository.
