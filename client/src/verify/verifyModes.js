@@ -37,7 +37,7 @@ export const VERIFY_MODES = [
         name: 'certificateNo',
         label: 'Certificate number',
         placeholder: 'CDV-2026-XXXXXXXX',
-        hint: 'Printed at the top right of the certificate.',
+        hint: 'Printed at the bottom right of the certificate.',
         clean: code,
         check: (value) =>
           /^CDV-\d{4}-[2-9A-HJKMNP-Z]{8}$/.test(value) ? '' : 'Enter the full number in this format: CDV-2026-XXXXXXXX',
