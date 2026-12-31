@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { useAsyncAction } from '../../hooks/useAsyncAction.js'
 import { validateSignIn, validateSignUp } from '../../utils/authValidators.js'
+import { ORGANIZATION_MAX_LENGTH, ORGANIZATION_TYPES, organizationTypeOf } from '../../utils/organizations.js'
 import FormField from './FormField.jsx'
 import PasswordField from './PasswordField.jsx'
 import { AUTH_MODE } from './authModes.js'
@@ -11,6 +12,7 @@ const INITIAL_VALUES = {
   email: '',
   password: '',
   phone: '',
+  organizationType: '',
   organization: '',
   rememberMe: true,
   agreeTerms: false,
@@ -20,6 +22,7 @@ export default function AuthForm({ mode, onModeChange, onAuthenticated, onPendin
   const { signIn, signUp } = useAuth()
   const [values, setValues] = useState(INITIAL_VALUES)
   const [fieldErrors, setFieldErrors] = useState({})
+  const organizationType = organizationTypeOf(values.organizationType)
   const isSignUp = mode === AUTH_MODE.SIGN_UP
 
   const submission = useAsyncAction((payload) => (isSignUp ? signUp(payload) : signIn(payload)))
@@ -42,6 +45,13 @@ export default function AuthForm({ mode, onModeChange, onAuthenticated, onPendin
     if (submitError) resetSubmitError()
   }
 
+  // The name typed for a college is not kept for a company.
+  const changeOrganizationType = (event) => {
+    updateField('organizationType')(event)
+    setValues((current) => ({ ...current, organization: '' }))
+    setFieldErrors(({ organization: _removed, ...rest }) => rest)
+  }
+
   const buildPayload = () =>
     isSignUp
       ? {
@@ -49,7 +59,8 @@ export default function AuthForm({ mode, onModeChange, onAuthenticated, onPendin
           email: values.email.trim(),
           password: values.password,
           phone: values.phone.trim(),
-          organization: values.organization.trim() || undefined,
+          organizationType: organizationType?.key,
+          organization: organizationType ? values.organization.trim() : undefined,
         }
       : {
           email: values.email.trim(),
@@ -87,67 +98,90 @@ export default function AuthForm({ mode, onModeChange, onAuthenticated, onPendin
         </div>
       )}
 
-      <fieldset disabled={isPending} className="space-y-4 sm:space-y-5">
-        {isSignUp && (
-          <FormField
-            label="Full Name"
-            type="text"
-            autoComplete="name"
-            value={values.name}
-            onChange={updateField('name')}
-            placeholder="Priya Sharma"
-            error={fieldErrors.name}
-            maxLength={100}
-          />
-        )}
-
-        <FormField
-          label="Email Address"
-          type="email"
-          autoComplete="email"
-          inputMode="email"
-          value={values.email}
-          onChange={updateField('email')}
-          placeholder="coder@hospital.org"
-          error={fieldErrors.email}
-          maxLength={254}
-        />
-
-        <PasswordField
-          label="Password"
-          autoComplete={isSignUp ? 'new-password' : 'current-password'}
-          value={values.password}
-          onChange={updateField('password')}
-          placeholder={isSignUp ? 'Min. 8 characters: Aa, number & symbol' : '••••••••••••'}
-          error={fieldErrors.password}
-          maxLength={128}
-        />
-
-        {isSignUp && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+      <fieldset disabled={isPending} className="space-y-4 sm:space-y-5 short:space-y-3">
+        <div className={isSignUp ? 'grid grid-cols-1 items-start gap-4 sm:grid-cols-2' : 'space-y-4 sm:space-y-5'}>
+          {isSignUp && (
             <FormField
-              label="Phone"
-              type="tel"
-              autoComplete="tel"
-              inputMode="tel"
-              value={values.phone}
-              onChange={updateField('phone')}
-              placeholder="9876543210"
-              error={fieldErrors.phone}
-              maxLength={16}
+              label="Full Name"
+              type="text"
+              autoComplete="name"
+              value={values.name}
+              onChange={updateField('name')}
+              placeholder="Priya Sharma"
+              error={fieldErrors.name}
+              maxLength={100}
             />
+          )}
+
+          <FormField
+            label="Email Address"
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            value={values.email}
+            onChange={updateField('email')}
+            placeholder="coder@hospital.org"
+            error={fieldErrors.email}
+            maxLength={254}
+          />
+
+          {isSignUp && (
+            <>
+              <FormField
+                label="Phone"
+                type="tel"
+                autoComplete="tel"
+                inputMode="tel"
+                value={values.phone}
+                onChange={updateField('phone')}
+                placeholder="9876543210"
+                error={fieldErrors.phone}
+                maxLength={16}
+              />
+              <FormField
+                as="select"
+                label="College or company"
+                value={values.organizationType}
+                onChange={changeOrganizationType}
+                error={fieldErrors.organizationType}
+              >
+                <option value="" className="bg-charcoal text-bone">
+                  Select (optional)
+                </option>
+                {ORGANIZATION_TYPES.map((type) => (
+                  <option key={type.key} value={type.key} className="bg-charcoal text-bone">
+                    {type.label}
+                  </option>
+                ))}
+              </FormField>
+            </>
+          )}
+
+          {isSignUp && organizationType && (
             <FormField
-              label="Organization (optional)"
+              label={organizationType.nameLabel}
               type="text"
               autoComplete="organization"
               value={values.organization}
               onChange={updateField('organization')}
-              placeholder="ABC College"
+              placeholder={organizationType.placeholder}
               error={fieldErrors.organization}
-              maxLength={150}
+              maxLength={ORGANIZATION_MAX_LENGTH}
+            />
+          )}
+
+          <div className={isSignUp && !organizationType ? 'sm:col-span-2' : ''}>
+            <PasswordField
+              label="Password"
+              autoComplete={isSignUp ? 'new-password' : 'current-password'}
+              value={values.password}
+              onChange={updateField('password')}
+              placeholder={isSignUp ? '8+ characters: Aa, 1, #' : '••••••••••••'}
+              error={fieldErrors.password}
+              maxLength={128}
             />
           </div>
-        )}
+        </div>
 
         {isSignUp ? (
           <div className="pt-1">
@@ -183,7 +217,7 @@ export default function AuthForm({ mode, onModeChange, onAuthenticated, onPendin
         <button
           type="submit"
           aria-busy={isPending}
-          className="group relative w-full rounded-full bg-accent py-4 text-sm font-semibold text-charcoal transition-colors duration-300 hover:bg-bone disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer flex items-center justify-center gap-2"
+          className="group relative w-full rounded-full bg-accent py-4 short:py-3 text-sm font-semibold text-charcoal transition-colors duration-300 hover:bg-bone disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer flex items-center justify-center gap-2"
         >
                     {isPending ? (
             <>
@@ -199,7 +233,7 @@ export default function AuthForm({ mode, onModeChange, onAuthenticated, onPendin
         </button>
       </fieldset>
 
-      <p className="text-center text-sm text-bone/50">
+      <p className="text-center text-sm text-bone/50 short:hidden">
         {isSignUp ? 'Already have an account? ' : "Don't have an account? "}
         <button
           type="button"

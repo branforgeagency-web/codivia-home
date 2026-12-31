@@ -3,6 +3,8 @@ export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
+      // Laptop windows with little height: tighter spacing (sign-in / sign-up popup).
+      screens: { short: { raw: '(max-height: 760px)' } },
       colors: {
         charcoal: '#141210',
         'charcoal-soft': '#1D1A17',

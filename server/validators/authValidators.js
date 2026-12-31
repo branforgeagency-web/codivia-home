@@ -1,4 +1,5 @@
 const rules = require('./rules');
+const { ORGANIZATION } = require('../constants/userConstants');
 
 const optionalTrimmed = (value) => {
   if (value === undefined || value === null) return null;
@@ -29,7 +30,11 @@ const registerSchema = {
     sanitize: rules.formatPhone,
   },
   organization: {
-    rules: [rules.string('Organization'), rules.maxLength('Organization', 150)],
+    rules: [rules.string('Name'), rules.minLength('Name', 2), rules.maxLength('Name', ORGANIZATION.MAX_LENGTH)],
+    sanitize: optionalTrimmed,
+  },
+  organizationType: {
+    rules: [rules.oneOf('College or company', ORGANIZATION.TYPES)],
     sanitize: optionalTrimmed,
   },
 };

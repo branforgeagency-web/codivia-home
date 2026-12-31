@@ -8,8 +8,8 @@ const applySession = ({ user, tokens }) => {
 }
 
 export const authService = {
-  register: ({ name, email, password, phone, organization }) =>
-    http.post(ENDPOINTS.AUTH.REGISTER, { name, email, password, phone, organization }).then(applySession),
+  register: ({ name, email, password, phone, organization, organizationType }) =>
+    http.post(ENDPOINTS.AUTH.REGISTER, { name, email, password, phone, organization, organizationType }).then(applySession),
 
   login: ({ email, password, rememberMe = true }) =>
     http.post(ENDPOINTS.AUTH.LOGIN, { email, password, rememberMe }).then(applySession),
