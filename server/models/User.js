@@ -16,6 +16,7 @@ const userSchema = new mongoose.Schema(
     status: { type: String, default: USER_STATUS.ACTIVE },
     phone: { type: String, default: null },
     organization: { type: String, default: null },
+    organizationType: { type: String, default: null }, // college | company | other
     passwordChangedAt: { type: Date, default: Date.now },
     lastLoginAt: { type: Date, default: null },
     createdBy: { type: ObjectId, ref: 'User', default: null },
@@ -57,6 +58,7 @@ userSchema.methods.toPublicJSON = function toPublicJSON() {
     studentId: this.studentId,
     phone: this.phone,
     organization: this.organization,
+    organizationType: this.organizationType,
     status: this.status,
     lastLoginAt: this.lastLoginAt,
     createdAt: this.createdAt,

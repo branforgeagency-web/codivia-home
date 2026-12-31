@@ -118,7 +118,9 @@ export default function AuthModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 16 }}
             transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 grid max-h-[calc(100dvh-1.5rem)] w-full max-w-[960px] overflow-hidden rounded-[28px] border border-bone/10 bg-[#121110] text-bone shadow-[0_60px_120px_-30px_rgba(0,0,0,0.9)] sm:max-h-[calc(100dvh-3rem)] md:grid-cols-[1fr_1.1fr]"
+            className={`relative z-10 grid max-h-[calc(100dvh-1.5rem)] w-full grid-rows-[minmax(0,1fr)] overflow-hidden rounded-[28px] border border-bone/10 bg-[#121110] text-bone shadow-[0_60px_120px_-30px_rgba(0,0,0,0.9)] sm:max-h-[calc(100dvh-3rem)] ${
+              mode === AUTH_MODE.SIGN_UP ? 'max-w-[1080px] md:grid-cols-[0.8fr_1.2fr]' : 'max-w-[960px] md:grid-cols-[1fr_1.1fr]'
+            }`}
           >
             <button
               type="button"
@@ -131,7 +133,7 @@ export default function AuthModal({
             </button>
 
             {/* Left: editorial panel */}
-            <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-bone/10 p-10 md:flex">
+            <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-bone/10 p-10 short:p-8 md:flex">
               <div className="pointer-events-none absolute -bottom-32 -left-24 h-96 w-96 rounded-full bg-accent/25 blur-[110px]" aria-hidden="true" />
               <div className="relative">
                 <CodiviaLogo variant="compact" theme="dark" height={28} showTagline={false} />
@@ -152,7 +154,7 @@ export default function AuthModal({
                   </motion.h2>
                 </AnimatePresence>
                 <p className="mt-5 max-w-xs text-bone/60">{heading.subtitle}</p>
-                <dl className="mt-10 space-y-4 border-t border-bone/10 pt-6">
+                <dl className="mt-10 space-y-4 border-t border-bone/10 pt-6 short:mt-6 short:space-y-2 short:pt-4">
                   {pointsOf(totalDepartments).map(([value, label]) => (
                     <div key={label} className="flex items-baseline gap-3">
                       <dt className="font-mono text-sm text-accent">{value}</dt>
@@ -164,7 +166,7 @@ export default function AuthModal({
             </aside>
 
             {/* Right: form */}
-            <div data-lenis-prevent className="min-h-0 overflow-y-auto overscroll-contain p-6 pt-16 sm:p-10 sm:pt-16">
+            <div data-lenis-prevent className="min-h-0 overflow-y-auto overscroll-contain p-6 pt-16 sm:p-10 sm:pt-16 md:pt-4 short:md:pb-5">
               <div className="md:hidden">
                 <h2 className="text-4xl font-semibold leading-[0.95] tracking-[-0.04em]">
                   {heading.lines[0]} <span className="font-serif-display font-normal text-accent">{heading.lines[1]}</span>
@@ -172,11 +174,11 @@ export default function AuthModal({
                 <p className="mt-3 text-sm text-bone/60">{heading.subtitle}</p>
               </div>
 
-              <div className="mt-8 md:mt-0">
+              <div className="mt-8 md:mt-0 md:pr-8">
                 <ModeTabs mode={mode} onChange={setMode} disabled={isBusy} />
               </div>
 
-              <div className="mt-8">
+              <div className="mt-8 short:mt-5">
                 {targetDepartmentName && <DepartmentGateNotice departmentName={targetDepartmentName} />}
                 <AuthForm mode={mode} onModeChange={setMode} onAuthenticated={onAuthenticated} onPendingChange={setIsBusy} />
               </div>
