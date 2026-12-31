@@ -143,8 +143,8 @@ export default function VerifyCertificatePage() {
                 Verify a Codivia certificate
               </h1>
               <p className="mt-6 max-w-md text-lg leading-relaxed text-charcoal/75">
-                Hiring a Codivia student? Confirm their medical coding certificates here. It is free and you don’t need an
-                account.
+                Hiring a Codivia student? Confirm their medical coding or medical billing certificate here. It is free
+                and you don’t need an account.
               </p>
             </div>
 
@@ -156,8 +156,8 @@ export default function VerifyCertificatePage() {
             <div className="max-w-md border-t border-charcoal/15 pt-7 text-[15px] leading-relaxed text-charcoal/75">
               <h2 className="font-semibold text-charcoal">What you will see</h2>
               <p className="mt-2">
-                The department, charts completed, average accuracy, code sets and issue date. Contact details are never
-                shown.
+                For medical coders: the department, charts completed and code sets. For medical billers: the claims
+                completed. Both show the average accuracy and issue date. Contact details are never shown.
               </p>
               <h2 className="mt-6 font-semibold text-charcoal">Why we ask for two details</h2>
               <p className="mt-2">
