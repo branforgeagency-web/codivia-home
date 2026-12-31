@@ -17,7 +17,7 @@ const invalidCredentials = () =>
 const accountInactive = () =>
   new ApiError(HTTP_STATUS.FORBIDDEN, 'Your account is not active. Please contact support.', ERROR_CODES.ACCOUNT_INACTIVE);
 
-const register = async ({ name, email, password, phone, organization }, context) => {
+const register = async ({ name, email, password, phone, organization, organizationType }, context) => {
   // A deleted account keeps its email: it must not block (or answer for) a new one.
   const exists = await User.exists({ email, deletedAt: null });
   if (exists) {
@@ -30,6 +30,7 @@ const register = async ({ name, email, password, phone, organization }, context)
     password,
     phone,
     organization,
+    organizationType: organization ? organizationType : null,
     role: USER_ROLES.STUDENT,
     status: USER_STATUS.ACTIVE,
     studentId: await nextStudentId(),

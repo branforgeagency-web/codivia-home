@@ -1,3 +1,5 @@
+import { ORGANIZATION_MAX_LENGTH, organizationTypeOf } from './organizations.js'
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 // Same phone and password rules as the server and the Codivia tool.
 const PHONE_PATTERN = /^(?:\+91|91|0)?[6-9]\d{9}$/
@@ -35,6 +37,15 @@ export const validatePhone = (phone) => {
   return PHONE_PATTERN.test(value) ? null : 'Enter a valid 10-digit Indian mobile number (starts with 6, 7, 8 or 9).'
 }
 
+// Optional, but once a type is chosen the name is needed.
+const validateOrganization = (typeKey, name) => {
+  const type = organizationTypeOf(typeKey)
+  if (!type) return null
+  const { length } = name.trim()
+  if (length < 2) return `Please enter your ${type.nameLabel.toLowerCase()}.`
+  return length > ORGANIZATION_MAX_LENGTH ? `${type.nameLabel} cannot exceed ${ORGANIZATION_MAX_LENGTH} characters.` : null
+}
+
 const collectErrors = (checks) =>
   Object.entries(checks).reduce((errors, [field, message]) => {
     if (message) errors[field] = message
@@ -47,12 +58,12 @@ export const validateSignIn = ({ email, password }) =>
     password: password ? null : 'Password is required.',
   })
 
-export const validateSignUp = ({ name, email, password, phone, organization, agreeTerms }) =>
+export const validateSignUp = ({ name, email, password, phone, organizationType, organization, agreeTerms }) =>
   collectErrors({
     name: validateName(name),
     email: validateEmail(email),
     password: validateNewPassword(password),
     phone: validatePhone(phone),
-    organization: organization.trim().length > 150 ? 'Organization cannot exceed 150 characters.' : null,
+    organization: validateOrganization(organizationType, organization),
     agreeTerms: agreeTerms ? null : 'Please accept the terms to continue.',
   })
